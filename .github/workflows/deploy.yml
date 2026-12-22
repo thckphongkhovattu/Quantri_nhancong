@@ -1,0 +1,19 @@
+name: Deploy Apps Script
+on:
+  push:
+    branches: [main]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i -g @google/clasp@2.4.2
+      - run: |
+          echo "$CLASPRC" > ~/.clasprc.json
+          echo "{\"scriptId\":\"$SCRIPT_ID\",\"rootDir\":\"src\"}" > .clasp.json
+          clasp push -f
+          clasp deploy -i "$DEPLOY_ID" -d "$GITHUB_SHA"
+        env:
+          CLASPRC: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+          DEPLOY_ID: ${{ secrets.DEPLOYMENT_ID }}
