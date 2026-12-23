@@ -1,29 +1,75 @@
 # Bản đồ mã nguồn: Hệ thống giao việc
 Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhật.
 
-## Luồng chạy
-Trình duyệt → Cloudflare Pages (`/api`) → Apps Script `doPost` → Google Sheets.
-Mở bằng link Apps Script thì đi thẳng qua `google.script.run`.
+## 1. Tổng quan
+- **Mục đích:** ghi nhận mỗi nhân viên làm công việc gì, trên lệnh sản xuất (LSX) nào, vào ngày nào; tổng hợp theo ngày, công việc và người.
+- **Đơn vị dùng:** Phòng cung ứng vật tư, THACO (theo màn hình đăng nhập).
+- **Đơn vị dữ liệu:** một dòng DATA = một người + một công việc + một LSX + một ngày. Giao diện gọi là "lượt giao việc".
+- **Người nhập:** nhân viên tự chọn việc cho chính mình. Chưa có chức năng quản lý giao việc cho người khác.
 
-## File
+| Vai trò | Được làm |
+|---|---|
+| User | Theo cột QUYEN; mặc định `giaoviec,tongquan`. Chỉ xem dữ liệu của mình |
+| User có `xemtatca` | Xem dữ liệu mọi người trong các menu được cấp |
+| Admin | Mọi menu, xem mọi người, quản lý tài khoản. Không tự sửa tài khoản mình ở Phân quyền |
+
+## 2. Luồng chạy
+- **Link chính:** Trình duyệt → Cloudflare Worker (`POST /api`) → Apps Script `doPost` → Google Sheets. Đường dẫn khác trả file trong `public/`.
+- **Link Apps Script (/exec):** `doGet` trả Index.html, giao diện gọi thẳng `google.script.run`.
+- `run()` trong Index.html tự chọn đường: có `google.script` thì gọi thẳng, không thì gọi `/api`.
+- Gửi: `{fn:'login'|'api', a:[...]}`. Nhận: `{data}` hoặc `{error}`.
+- Web app chạy bằng quyền chủ file, ai có link cũng mở được (`ANYONE_ANONYMOUS`). Mọi kiểm tra quyền phải nằm trong Code.gs.
+
+## 3. File
 | File | Vai trò |
 |---|---|
 | src/Code.gs | Xử lý dữ liệu, đăng nhập, phân quyền |
 | src/Index.html | Toàn bộ giao diện (CSS + JS), dùng chung cho cả hai link |
-| src/appsscript.json | Cấu hình web app |
-| functions/api.js | Chuyển tiếp yêu cầu từ Cloudflare sang Apps Script |
-| .github/workflows/deploy.yml | Đẩy `src/` lên Apps Script |
+| src/appsscript.json | Cấu hình web app: múi giờ, V8, quyền chạy và truy cập |
+| worker.js | Nhận `POST /api`, còn lại trả file giao diện |
+| functions/api.js | Được worker.js gọi; chuyển tiếp yêu cầu sang `GAS_URL` |
+| wrangler.jsonc | Cấu hình Cloudflare |
+| .github/workflows/deploy.yml | Mỗi lần đẩy lên `main`: đẩy `src/` lên Apps Script và triển khai. Cần 3 secret, hiện chưa dùng |
+| HUONG_DAN_CAP_NHAT.md | Các bước cập nhật, tự động hóa và quay lại bản cũ |
 
-## Code.gs
-- `ymd`, `hash`, `log`: tiện ích
-- `doGet`, `doPost`: cổng vào
-- `setup`, `capLaiMatKhauAdmin`: chạy tay trong trình soạn thảo
-- `find`, `pub`, `login`: tài khoản và phiên (6 giờ)
-- `api(token, action, p)`: `doiMK`, `form`, `luu`, `data`, `users`, `them`, `capMK`, `sua`
+`public/` được tạo lúc build, không có trong thư mục mã.
 
-## Index.html
+## 4. Triển khai đang dùng
+- Web: https://quantri-nhancong.thckphongkhovattu.workers.dev/
+- Repo: thckphongkhovattu/Quantri_nhancong, nhánh main
+- Build command: `mkdir public && cp src/Index.html public/index.html`
+- Deploy command: `npx wrangler deploy`
+- Secret trên Cloudflare: `GAS_URL` (link /exec, không ghi vào repo)
+- Apps Script: cập nhật bằng cách dán mã tay (HUONG_DAN_CAP_NHAT.md, mục B). Chưa dùng `deploy.yml`; nếu chưa tạo 3 secret thì tab Actions báo đỏ sau mỗi commit, không ảnh hưởng web.
+- Google Sheets: 9.QTNC_Kho vật tư
+
+## 5. Code.gs
+| Nhóm | Hàm |
+|---|---|
+| Hằng, tiện ích | `TZ`, `ADMIN`, `sh`, `rows`, `fmt`, `uid`, `safe`, `ymd_`, `hash_`, `log`, `ma` (chuẩn hóa MSNV) |
+| Cổng vào | `doGet`, `doPost` (chỉ cho `login`, `api`) |
+| Chạy tay, chỉ chủ file | `setup`, `capLaiMatKhauAdmin`, kiểm tra bằng `laChuFile_` |
+| Tài khoản, phiên | `taiKhoan`, `find_`, `pub`, `phien`, `login(msnv, pass, tb)` |
+| Đọc DATA theo khoảng ngày | `docData_` |
+| Nghiệp vụ | `api(token, action, p)` |
+
+| action | Tham số | Quyền | Trả về |
+|---|---|---|---|
+| thoat | | | true, hủy phiên |
+| doiMK | cu, moi | đã đăng nhập | true |
+| form | ngay | giaoviec | viec, lsx |
+| luu | ngay, viec, lsx[] | giaoviec | luu, trung |
+| data | view, tu, den | quyền ghi ở `view` | list, tong |
+| users | | Admin | danh sách tài khoản |
+| them | msnv, ten | Admin | msnv |
+| capMK | msnv | Admin | temp |
+| sua | msnv, admin, active, quyen[] | Admin | |
+
+## 6. Index.html
 | Phần | Hàm |
 |---|---|
+| Biến chung | `T` token, `U` người dùng, `view` menu đang mở, `F` bộ lọc báo cáo |
+| Tiện ích | `$`, `esc`, `vn`, `store` (nhớ MSNV), `tb` (mã thiết bị quen), `COL` (màu biểu đồ) |
 | Gọi máy chủ | `run`, `api` |
 | Đăng nhập, đổi mật khẩu | `SIDE`, `auth`, `field`, `bind`, `loginView`, `passView` |
 | Khung, menu | `shell`, `open_`, `MENU` |
@@ -31,18 +77,44 @@ Mở bằng link Apps Script thì đi thẳng qua `google.script.run`.
 | Tổng quan, Dashboard | `range`, `group`, `report` |
 | Phân quyền | `phanquyen` |
 
-## Sheet (theo thứ tự cột)
-- NHAN_SU: STT, MSNV, HO_TEN, PASS, THOIGIAN_TAO, VAI_TRO, TRANG_THAI, QUYEN, DOI_MK
+## 7. Sheet (theo thứ tự cột, dòng 1 là tiêu đề)
+- NHAN_SU: STT, MSNV, HO_TEN, PASS, THOIGIAN_TAO, VAI_TRO (`Admin`/`User`), TRANG_THAI (`Đang dùng`/`Khóa`), QUYEN, DOI_MK (1 = phải đổi mật khẩu)
 - CONG_VIEC: B công việc, C tiêu chí
 - KE_HOACH: B ngày, C LSX, D mô tả
 - DATA: STT, NGAY_THANG, MSNV, HO_TEN, CONG_VIEC, LSX, TIEU_CHI
 - LOG: thời gian, MSNV, hành động
-- GHC: `setup` đọc cột E (MSNV), F (họ tên)
+- GHC (không bắt buộc): `setup` đọc cột E (MSNV), F (họ tên)
 
-## Quy tắc khi sửa
-- Đổi thứ tự cột thì phải sửa Code.gs.
-- Thêm quyền mới: sửa cả danh sách trong action `sua` và `phanquyen`.
+Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm`. Chữ dạng `2026-12-22` sẽ không được nhận.
+
+## 8. Quy tắc nghiệp vụ trong mã
+- Không nhập cho ngày tương lai. Ngày quá khứ không giới hạn.
+- Chỉ lưu LSX có trong KE_HOACH đúng ngày đó.
+- Chống trùng theo người + công việc + ngày + LSX. Hai người khác nhau vẫn ghi được cùng LSX.
+- Người dùng chưa sửa hoặc xóa được dòng đã lưu; phải sửa trong Google Sheets.
+- Tiêu chí và họ tên được chép vào DATA lúc lưu, đổi về sau không ảnh hưởng dòng cũ.
+- Phiên 6 giờ tính từ lúc đăng nhập. Token chỉ ở bộ nhớ trang, nên F5 là phải đăng nhập lại.
+- Đăng xuất hủy phiên. Đổi hoặc cấp lại mật khẩu hủy mọi phiên khác của tài khoản đó.
+- Sai mật khẩu 5 lần thì MSNV đó bị chặn 10 phút. Thiết bị từng đăng nhập đúng và có bật "Ghi nhớ tài khoản" được đếm riêng, nên không bị chặn do người khác nhập sai.
+- MSNV dạng số bỏ số 0 đầu: `01234567` và `1234567` là một tài khoản.
+- LOG ghi vai trò, trạng thái và quyền trước, sau mỗi lần sửa tài khoản.
+- Tài khoản mới chưa có mật khẩu; Admin phải bấm "Cấp mật khẩu tạm".
+
+## 9. Quy tắc khi sửa
+- Trình phương án và chờ duyệt trước khi sửa mã.
+- Đổi thứ tự cột thì phải sửa Code.gs, gồm cả `setup` và các `getRange` ghi theo số cột. Sao chép Google Sheets trước.
+- Thêm quyền mới, sửa đủ các chỗ: action `sua`; hai danh sách trong `phanquyen` (hiển thị và lưu); nếu là menu thì thêm `MENU`, `shell`, `open_`. Xem lại quyền mặc định trong `setup` và `them`.
+- Hàm Code.gs không dành cho trình duyệt phải có tên kết thúc bằng `_`, vì trang /exec gọi được mọi hàm khác khai báo bằng `function`.
+- Dữ liệu đưa vào HTML phải qua `esc`.
+- Sửa Code.gs thì phải triển khai phiên bản mới của Apps Script, giữ nguyên link /exec.
+- Giữ ô I1 của NHAN_SU là `DOI_MK`. Nếu khác, `capLaiMatKhauAdmin` báo lỗi và không đổi dữ liệu.
 - Sau khi sửa, ghi một dòng vào Nhật ký.
+
+## 10. Giới hạn đã biết
+- KE_HOACH và cột ngày của DATA vẫn được đọc hết mỗi lần. Khi DATA rất lớn, nên chuyển dữ liệu cũ sang file khác.
+- Người chưa từng đăng nhập trên thiết bị đó, hoặc tắt "Ghi nhớ tài khoản", vẫn có thể bị chặn 10 phút do người khác nhập sai.
 
 ## Nhật ký
 - 22/12/2026: thêm `doPost` và `functions/api.js` để chạy trên Cloudflare.
+- 22/12/2026: chạy thật trên Cloudflare Workers; thêm worker.js, wrangler.jsonc, thẻ viewport cho điện thoại.
+- 22/12/2026: sửa 9 vấn đề sau rà soát: chặn gọi `find` từ /exec; bảo vệ `capLaiMatKhauAdmin`, `setup`; hủy phiên khi đăng xuất hoặc đổi mật khẩu; đọc sheet ít hơn; Top 10 gộp theo MSNV; MSNV có số 0 đầu; đếm lần sai theo thiết bị quen; LOG ghi chi tiết. Viết lại bản đồ mã.
