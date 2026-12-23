@@ -60,7 +60,8 @@ details{border-bottom:1px solid #e3e7ee;padding:8px 0}summary{cursor:pointer}mar
 @media(min-width:1024px){section{width:100%;padding:16px}.board button:is(:nth-child(16n+2),:nth-child(16n+4),:nth-child(16n+6),:nth-child(16n+8),:nth-child(16n+9),:nth-child(16n+11),:nth-child(16n+13),:nth-child(16n+15)){background:#e6edf7}}
 @media(max-width:1023px){.board{grid-template-columns:repeat(4,1fr)}.board button:is(:nth-child(8n+2),:nth-child(8n+4),:nth-child(8n+5),:nth-child(8n+7)){background:#e6edf7}}
 @media(max-width:599px){.board{grid-template-columns:repeat(2,1fr)}.board button:nth-child(n){background:#fff}.board button:is(:nth-child(4n+2),:nth-child(4n+3)){background:#e6edf7}}
-#grid.board button[aria-pressed=true]{background:#0b5fc7;color:#fff;box-shadow:inset 0 0 0 3px #f5b301}
+.board.cv{max-height:40vh;overflow-y:auto}h4 small{font-weight:400;color:#5f6b7d}section.busy{opacity:.5;pointer-events:none}
+.board.board button[aria-pressed=true]{background:#0b5fc7;color:#fff;box-shadow:inset 0 0 0 3px #f5b301}
 </style></head><body><div id="root"></div>
 <script>
 let T,U,view;const $=s=>document.querySelector(s);
@@ -69,7 +70,8 @@ const run=(fn,...a)=>window.google?.script?new Promise((ok,no)=>google.script.ru
   :fetch('/api',{method:'POST',body:JSON.stringify({fn,a})}).then(r=>r.json()).then(j=>{if(j.error)throw new Error(j.error);return j.data;});
 const api=(a,p)=>run('api',T,a,p||{});
 addEventListener('unhandledrejection',e=>alert(e.reason.message));
-const MENU={giaoviec:'Giao việc',tongquan:'Tổng quan',dashboard:'Dashboard',phanquyen:'Phân quyền'};
+const MENU={giaoviec:'Giao việc',theolsx:'Theo LSX',theoviec:'Theo công việc',tongquan:'Tổng quan',dashboard:'Dashboard',phanquyen:'Phân quyền'};
+const QUYEN={theolsx:'giaoviec',theoviec:'giaoviec'}; // hai mục Sản xuất dùng chung quyền giaoviec
 
 const SIDE='<div class="side"><svg viewBox="0 0 430 440" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#0f7bf0"/><stop offset=".5" stop-color="#0857c3"/><stop offset="1" stop-color="#0a47a3"/></linearGradient><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5ab2fb"/><stop offset="1" stop-color="#d6ecfd"/></linearGradient></defs><path fill="url(#w)" d="M0 0H430H528C430 65 400 100 410 200C440 290 390 360 336 440H0Z" transform="scale(.815 1)"/><path fill="url(#g)" d="M0 0H470C400 50 368 120 377 200C385 250 400 250 380 310C360 360 320 410 290 440H0Z"/><path fill="#fff" opacity=".07" d="M0 145L285 0H360L0 235ZM0 365L265 210H360L20 440Z"/></svg><div><div class="brand">THACO</div><hr>Quản trị nhân công<b>Phòng cung ứng vật tư</b></div></div>';
 const auth=body=>$('#root').innerHTML=`<div class="auth"><div class="card">${SIDE}<form class="form">${body}</form></div></div>`;
@@ -93,27 +95,58 @@ function passView(){
     await api('doiMK',{cu:$('#c').value,moi:$('#n').value});U.doiMK=false;alert('Đã đổi mật khẩu.');shell();});
 }
 function shell(){
-  const has=k=>U.admin||(k!=='phanquyen'&&U.quyen.includes(k));
+  const has=k=>U.admin||(k!=='phanquyen'&&U.quyen.includes(QUYEN[k]||k));
   const link=(k,i)=>has(k)?`<a data-k="${k}">${i} <span>${MENU[k]}</span></a>`:'';
-  $('#root').innerHTML=`<div id="app"><nav><div class="logo">THACO</div><h3>📊 <span>Tổng hợp</span></h3>${link('dashboard','◔')}${link('tongquan','▤')}<h3>🏭 <span>Sản xuất</span></h3>${link('giaoviec','✎')}${has('phanquyen')?'<h3>🧰 <span>Hệ thống</span></h3>':''}${link('phanquyen','👤')}<div class="end"><a id="mini">« <span>Thu gọn menu</span></a><a id="out">⎋ <span>Đăng xuất</span></a></div></nav><main><header><h1>Quản trị nhân công</h1><div class="bar"><b>${esc(U.ten)}</b><button id="pw">🔑 Đổi mật khẩu</button><button id="re">⟳ Làm mới</button></div></header><section></section></main></div>`;
+  $('#root').innerHTML=`<div id="app"><nav><div class="logo">THACO</div><h3>📊 <span>Tổng hợp</span></h3>${link('dashboard','◔')}${link('tongquan','▤')}<h3>🏭 <span>Sản xuất</span></h3>${link('theolsx','🧾')}${link('theoviec','✎')}${has('phanquyen')?'<h3>🧰 <span>Hệ thống</span></h3>':''}${link('phanquyen','👤')}<div class="end"><a id="mini">« <span>Thu gọn menu</span></a><a id="out">⎋ <span>Đăng xuất</span></a></div></nav><main><header><h1>Quản trị nhân công</h1><div class="bar"><b>${esc(U.ten)}</b><button id="pw">🔑 Đổi mật khẩu</button><button id="re">⟳ Làm mới</button></div></header><section></section></main></div>`;
   document.querySelectorAll('[data-k]').forEach(a=>a.onclick=()=>open_(a.dataset.k));
   $('#mini').onclick=()=>$('#app').classList.toggle('mini');
-  $('#pw').onclick=passView;$('#out').onclick=()=>{api('thoat').catch(()=>{});T=F=null;loginView();};$('#re').onclick=()=>open_(view);
-  const first=['dashboard','tongquan','giaoviec','phanquyen'].find(has);if(first)open_(first);
+  $('#pw').onclick=passView;$('#out').onclick=()=>{api('thoat').catch(()=>{});T=F=VIEC=null;NHO.clear();loginView();};$('#re').onclick=()=>{const ngay=QUYEN[view]&&$('#d')?.value;NHO.clear();VIEC=null;MOI=true;open_(view,ngay);};
+  const first=['dashboard','tongquan','theolsx','phanquyen'].find(has);if(first)open_(first);
 }
-function open_(k){view=k;document.querySelectorAll('[data-k]').forEach(a=>a.classList.toggle('on',a.dataset.k===k));
-  ({giaoviec,tongquan:report,dashboard:report,phanquyen})[k]();}
+function open_(k,ngay){view=k;document.querySelectorAll('[data-k]').forEach(a=>a.classList.toggle('on',a.dataset.k===k));
+  ({theolsx,theoviec,tongquan:report,dashboard:report,phanquyen})[k](ngay);}
 
-async function giaoviec(ngay){
-  ngay=ngay||U.homNay;const d=await api('form',{ngay});if(view!=='giaoviec')return;
-  const all=[...new Map(d.lsx.map(x=>[x.lsx,x])).values()],sel=new Set();let shown=all;
-  $('section').innerHTML=`<div class="box bar">Ngày <input type="date" id="d" value="${ngay}" max="${U.homNay}">
-  <select id="v"><option value="">Chọn công việc</option>${d.viec.map((v,i)=>`<option value="${i}">${esc(v.ten)}</option>`).join('')}</select><span id="tc"></span></div>
-  <div class="box"><textarea id="find" rows="2" aria-label="Tìm lệnh sản xuất" placeholder="Tìm LSX. Có thể dán nhiều mã, mỗi mã một dòng hoặc cách nhau dấu phẩy"></textarea>
+const NHO=new Map(); // dữ liệu vừa tải, giữ trong trang: khóa -> {t,v}. Lưu xong hoặc bấm Làm mới thì xóa.
+let VIEC=null,luot=0; // luot: số thứ tự lần mở màn hình, bỏ kết quả về muộn của lần trước
+/** Lấy dữ liệu từ bản nhớ, hoặc gọi máy chủ và báo đang tải. Trả null nếu người dùng đã sang màn hình khác. */
+async function tai(khoa,han,goi,giu){
+  const n=++luot,c=NHO.get(khoa),s=$('section');
+  if(c&&Date.now()-c.t<han){s.classList.remove('busy');return c.v;}
+  if(giu)s.classList.add('busy');else s.innerHTML='<div class="box" role="status">Đang tải dữ liệu…</div>';
+  try{const v=await goi();if(n!==luot||!s.isConnected)return null;NHO.set(khoa,{t:Date.now(),v});return v;}
+  catch(x){if(n!==luot||!s.isConnected)return null;if(!giu)s.innerHTML='<div class="box" role="alert">Không tải được dữ liệu. Bấm Làm mới để thử lại.</div>';throw x;}
+  finally{if(n===luot)s.classList.remove('busy');}
+}
+let MOI=false; // bấm Làm mới: yêu cầu máy chủ đọc lại sheet
+const formKhoa=ngay=>'form'+ngay;
+async function taiForm(ngay,giu){
+  const moi=MOI;MOI=false;
+  const d=await tai(formKhoa(ngay),12e4,()=>api('form',{ngay,moi}),giu);
+  if(d){VIEC=d.viec;if(!d.lsx.length)NHO.delete(formKhoa(ngay));} // ngày chưa có LSX: lần sau hỏi lại
+  return d;
+}
+const oViec=(d,sel)=>d.map((v,i)=>`<button type="button" data-v="${i}" aria-pressed="${sel.has(v.ten)}"><b>${esc(v.ten)}</b><small>${esc(v.tieuChi)}</small></button>`).join('')||'<p>Chưa có công việc. Bổ sung ở sheet CONG_VIEC.</p>';
+const bamViec=(d,sel,sau)=>e=>{const b=e.target.closest('[data-v]');if(!b)return;const t=d[b.dataset.v].ten;
+  sel.has(t)?sel.delete(t):sel.add(t);b.setAttribute('aria-pressed',sel.has(t));sau();};
+async function luuViec(b,p){
+  b.disabled=true;
+  try{const r=await api('luu',p);[...NHO.keys()].forEach(k=>k.startsWith('data')&&NHO.delete(k));
+    alert(`Đã lưu ${r.luu} dòng.`+(r.trung?` Bỏ qua ${r.trung} dòng đã lưu trước đó.`:'')+(r.thieu?.length?` Không còn trong sheet nên không lưu: ${r.thieu.join(', ')}.`:''));}
+  finally{b.disabled=false;}
+}
+
+/** Theo LSX: mỗi công việc đã chọn được ghi với từng LSX đã chọn. */
+async function theolsx(ngay){
+  const giu=!!ngay;ngay=ngay||U.homNay;const d=await taiForm(ngay,giu);if(!d)return;
+  const all=[...new Map(d.lsx.map(x=>[x.lsx,x])).values()],sel=new Set(),cv=new Set();let shown=all;
+  $('section').innerHTML=`<div class="box bar"><label for="d" style="margin:0">Ngày</label><input type="date" id="d" value="${ngay}" max="${U.homNay}"></div>
+  <div class="box"><h4>Công việc <small id="ncv"></small></h4><div id="viec" class="board cv">${oViec(d.viec,cv)}</div></div>
+  <div class="box"><h4>Lệnh sản xuất</h4><textarea id="find" rows="2" aria-label="Tìm lệnh sản xuất" placeholder="Tìm LSX. Có thể dán nhiều mã, mỗi mã một dòng hoặc cách nhau dấu phẩy"></textarea>
   <div class="bar"><button id="all">Chọn tất cả kết quả</button><button id="none">Bỏ chọn kết quả</button><button id="clear">Bỏ chọn toàn bộ</button><span id="info" style="flex:1"></span><button class="p" id="save">Lưu kết quả</button></div>
   <p id="miss" role="status"></p><div id="grid" class="board"></div></div>`;
   const count=()=>{const hid=sel.size-shown.filter(x=>sel.has(x.lsx)).length;
-    $('#info').textContent=`Hiện ${shown.length}/${all.length} LSX. Đã chọn ${sel.size}`+(hid?` (${hid} mã ngoài kết quả tìm).`:'.');};
+    $('#info').textContent=`Hiện ${shown.length}/${all.length} LSX. Đã chọn ${sel.size}`+(hid?` (${hid} mã ngoài kết quả tìm).`:'.');
+    $('#ncv').textContent=`Đã chọn ${cv.size}`;const n=sel.size*cv.size;$('#save').textContent=n?`Lưu ${n} dòng`:'Lưu kết quả';};
   const draw=()=>{
     $('#grid').innerHTML=shown.map(x=>`<button type="button" data-l="${esc(x.lsx)}" aria-pressed="${sel.has(x.lsx)}"><b>${esc(x.lsx)}</b><small>${esc(x.moTa)}</small></button>`).join('')||`<p>${all.length?'Không có LSX khớp.':'Ngày này chưa có LSX. Chọn ngày khác hoặc bổ sung ở sheet KE_HOACH.'}</p>`;
     count();};
@@ -128,11 +161,30 @@ async function giaoviec(ngay){
   $('#all').onclick=()=>{shown.forEach(x=>sel.add(x.lsx));draw();};
   $('#none').onclick=()=>{shown.forEach(x=>sel.delete(x.lsx));draw();};
   $('#clear').onclick=()=>{sel.clear();draw();};
-  $('#d').onchange=e=>giaoviec(e.target.value);
-  $('#v').onchange=e=>$('#tc').textContent=d.viec[e.target.value]?.tieuChi||'';
-  $('#save').onclick=async e=>{const b=e.target;b.disabled=true;
-    try{const r=await api('luu',{ngay,viec:d.viec[$('#v').value]?.ten,lsx:[...sel]});
-    alert(`Đã lưu ${r.luu} LSX.`+(r.trung?` Bỏ qua ${r.trung} LSX đã lưu trước đó.`:''));sel.clear();draw();}finally{b.disabled=false;}};
+  $('#viec').onclick=bamViec(d.viec,cv,count);
+  $('#d').onchange=e=>theolsx(e.target.value||U.homNay);
+  $('#save').onclick=async e=>{
+    if(!cv.size||!sel.size)return alert('Chọn ít nhất một công việc và một LSX.');
+    await luuViec(e.target,{kieu:'lsx',ngay,viec:[...cv],lsx:[...sel]});if(!e.target.isConnected)return;sel.clear();draw();};
+  draw();
+}
+
+/** Theo công việc: chỉ ghi công việc, cột LSX để trống. Không cần kế hoạch của ngày. */
+async function theoviec(ngay){
+  ngay=ngay||U.homNay;
+  if(!VIEC||MOI){if(!await taiForm(ngay))return;}else{luot++;$('section').classList.remove('busy');}
+  const d=VIEC,cv=new Set();
+  $('section').innerHTML=`<div class="box bar"><label for="d" style="margin:0">Ngày</label><input type="date" id="d" value="${ngay}" max="${U.homNay}"></div>
+  <div class="box"><h4>Công việc (không gắn LSX)</h4><div class="bar" style="margin-bottom:10px"><button id="clear">Bỏ chọn toàn bộ</button><span id="info" style="flex:1"></span><button class="p" id="save">Lưu kết quả</button></div>
+  <div id="viec" class="board"></div></div>`;
+  const count=()=>$('#info').textContent=`Đã chọn ${cv.size}/${d.length} công việc.`;
+  const draw=()=>{$('#viec').innerHTML=oViec(d,cv);count();};
+  $('#viec').onclick=bamViec(d,cv,count);
+  $('#clear').onclick=()=>{cv.clear();draw();};
+  $('#save').onclick=async e=>{const o=$('#d');
+    if(!o.value)return alert('Chọn ngày.');
+    if(!cv.size)return alert('Chọn ít nhất một công việc.');
+    await luuViec(e.target,{kieu:'viec',ngay:o.value,viec:[...cv]});if(!o.isConnected)return;cv.clear();draw();};
   draw();
 }
 let F=null;
@@ -145,16 +197,16 @@ function range(k){
     thang:[iso(new Date(Date.UTC(y,m,1))),iso(new Date(Date.UTC(y,m+1,0)))],truoc:[iso(new Date(Date.UTC(y,m-1,1))),iso(new Date(Date.UTC(y,m,0)))]}[k];
 }
 const group=(a,f)=>Object.entries(a.reduce((g,x)=>((g[f(x)]=g[f(x)]||[]).push(x),g),{})).sort((a,b)=>b[1].length-a[1].length);
-async function report(){
-  const k=view;F=F||{tu:U.homNay,den:U.homNay,viec:''};
-  const q={...F},r=await api('data',{view:k,tu:q.tu,den:q.den});if(view!==k)return;
-  const list=r.list.filter(x=>!q.viec||x.viec===q.viec),n=f=>new Set(list.map(f)).size;
+async function report(giu){
+  MOI=false;const k=view;F=F||{tu:U.homNay,den:U.homNay,viec:''};
+  const q={...F},r=await tai('data'+q.tu+q.den,6e4,()=>api('data',{view:k,tu:q.tu,den:q.den}),giu);if(!r)return;
+  const list=r.list.filter(x=>!q.viec||x.viec===q.viec),n=f=>new Set(list.map(f).filter(String)).size; // không đếm LSX trống
   const nguoi=n(x=>x.msnv),pct=r.tong?Math.min(100,Math.round(nguoi/r.tong*100)):0;
   const kpi=[['📋',list.length,'Lượt giao việc'],['🧾',n(x=>x.lsx),'Số lệnh sản xuất'],['🛠',n(x=>x.viec),'Số công việc'],['👥',nguoi,'Người đã nhập',`<progress max="100" value="${pct}"></progress><small>${pct}% trên ${r.tong} người</small>`]];
   const jobs=group(list,x=>x.viec);
   let html=`<div class="kpi">${kpi.map((a,i)=>`<div class="box" style="--c:${COL[i]}"><i>${a[0]}</i><div><b>${a[1].toLocaleString('vi-VN')}</b><em>${a[2]}</em>${a[3]||''}</div></div>`).join('')}</div>
   <div class="box flt"><label>Từ ngày <input type="date" id="tu" value="${q.tu}"></label><label>Đến ngày <input type="date" id="den" value="${q.den}"></label>
-  <label>Công việc <select id="cv"><option value="">Tất cả</option>${[...new Set(r.list.map(x=>x.viec))].map(v=>`<option ${v===q.viec?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
+  <label>Công việc <select id="cv"><option value="">Tất cả</option>${[...new Set(r.list.map(x=>x.viec).concat(q.viec||[]))].map(v=>`<option ${v===q.viec?'selected':''}>${esc(v)}</option>`).join('')}</select></label>
   ${[['qua','Hôm qua'],['nay','Hôm nay'],['tuan','Tuần này'],['thang','Tháng này'],['truoc','Tháng trước']].map(([id,t])=>{const [a,b]=range(id);return `<button data-r="${id}" class="${a===q.tu&&b===q.den?'p':''}">${t}</button>`;}).join('')}
   <button class="reset" id="rs">Đặt lại</button><span title="Chọn ngày hoặc nút nhanh để lọc. Đặt lại đưa về hôm nay.">ⓘ</span></div>`;
   if(k==='dashboard'&&list.length){
@@ -165,16 +217,16 @@ async function report(){
     html+=`<div class="charts"><div class="box"><h4>Tỷ trọng theo công việc</h4><div class="pie"><div class="donut" style="background:conic-gradient(${stops})"></div><ul>${parts.map((a,i)=>`<li><s style="background:${COL[i]}"></s>${esc(a[0])}: ${a[1]}</li>`).join('')}</ul></div></div>
     <div class="box"><h4>Top 10 người theo số lượt</h4>${ppl.map(([,a])=>`<div class="hbar"><span>${esc(ten(a))}</span><div><u style="width:${a.length/max*100}%"></u></div>${a.length}</div>`).join('')}</div></div>`;
   }
-  html+=`<div class="box"><h4>Tổng hợp theo công việc (bấm dòng để xem chi tiết)</h4>${jobs.map(([v,a])=>`<details><summary><b>${esc(v)}</b> <mark>${a.length} dòng</mark></summary><table><tr><th>Ngày</th><th>MSNV</th><th>Họ tên</th><th>LSX</th></tr>${a.map(x=>`<tr><td>${vn(x.d)}</td><td>${x.msnv}</td><td>${esc(x.ten)}</td><td>${esc(x.lsx)}</td></tr>`).join('')}</table></details>`).join('')||'<p>Chưa có dữ liệu. Chọn khoảng ngày khác hoặc vào Giao việc để nhập.</p>'}</div>`;
+  html+=`<div class="box"><h4>Tổng hợp theo công việc (bấm dòng để xem chi tiết)</h4>${jobs.map(([v,a])=>`<details><summary><b>${esc(v)}</b> <mark>${a.length} dòng</mark></summary><table><tr><th>Ngày</th><th>MSNV</th><th>Họ tên</th><th>LSX</th></tr>${a.map(x=>`<tr><td>${vn(x.d)}</td><td>${x.msnv}</td><td>${esc(x.ten)}</td><td>${esc(x.lsx)||'Không có'}</td></tr>`).join('')}</table></details>`).join('')||'<p>Chưa có dữ liệu. Chọn khoảng ngày khác hoặc vào menu Sản xuất để nhập.</p>'}</div>`;
   $('section').innerHTML=html;
-  const set=o=>{Object.assign(F,o);report();};
+  const set=o=>{Object.assign(F,o);report(true);};
   $('#tu').onchange=$('#den').onchange=()=>set({tu:$('#tu').value,den:$('#den').value});
   $('#cv').onchange=e=>set({viec:e.target.value});
   document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const [tu,den]=range(b.dataset.r);set({tu,den});});
   $('#rs').onclick=()=>set({tu:U.homNay,den:U.homNay,viec:''});
 }
 async function phanquyen(sel){
-  const us=await api('users');if(view!=='phanquyen')return;const u=us.find(x=>x.msnv===sel)||us[0];
+  MOI=false;const us=await tai('users',0,()=>api('users'),!!sel);if(!us)return;const u=us.find(x=>x.msnv===sel)||us[0];
   const sw=(k,t,on)=>`<label><input type="checkbox" class="sw" data-q="${k}" ${on?'checked':''}>${t}</label>`;
   $('section').innerHTML=`<div class="box bar"><button class="p" id="add">Thêm user</button><input id="q" placeholder="Tìm tài khoản, họ tên"></div><div class="split"><div class="box list">${us.map(x=>`<div data-m="${x.msnv}" class="${x===u?'on':''}"><b>${esc(x.ten)}</b><br>${x.msnv}, ${x.admin?'Admin':'Người dùng'}</div>`).join('')}</div>
   <div style="flex:1"><div class="box bar"><b style="flex:1">${esc(u.ten)}</b><button id="mk">Cấp mật khẩu tạm</button></div>
