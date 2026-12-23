@@ -4,6 +4,9 @@ const rows=n=>sh(n).getDataRange().getValues().slice(1);
 const fmt=(d,f)=>Utilities.formatDate(d,TZ,f);
 const uid=()=>Utilities.getUuid().replace(/-/g,'');
 const QUYEN_=['giaoviec','tongquan','dashboard','xemtatca','import'], SX_='Sản xuất', COT_GIO_=['BAT_DAU','KET_THUC','SO_PHUT']; // SX_: công việc ghi cho dòng Theo LSX; COT_GIO_: cột H, I, J của DATA
+const LOAI_=['Hành chính','Tăng ca','Làm ca'], TT_=['Chưa bắt đầu','Đang làm','Hoàn thành','Đã xóa'];
+const COT_GV_=['ID','NGAY','MSNV','HO_TEN','TO','CONG_VIEC','LSX','LOAI_GIO','DK_BAT_DAU','DK_KET_THUC','GHI_CHU','NGUOI_GIAO','LUC_GIAO','BAT_DAU','KET_THUC','SO_PHUT','TRANG_THAI'];
+const NGHI_TRUA_=['11:30','12:30']; // trừ khỏi việc Hành chính làm qua trưa. Đổi giờ nghỉ thì sửa ở đây
 const safe=s=>String(s).trim().replace(/^[=+\-@]+/,'');
 /* Hàm tên kết thúc bằng _ thì trình duyệt không gọi được. Hàm nội bộ mới phải đặt tên như vậy. */
 function ymd_(v){
@@ -25,14 +28,15 @@ function laChuFile_(){
   const me=Session.getEffectiveUser().getEmail();
   return !!me&&Session.getActiveUser().getEmail()===me;
 }
-/** Đọc DATA hoặc KE_HOACH (cột B là ngày) trong khoảng ngày: xem cột ngày trước, rồi chỉ đọc đoạn dòng cần.
- * Sheet chưa đủ cột thì đọc số cột đang có. */
+/** Đọc DATA, KE_HOACH hoặc GIAO_VIEC (cột B là ngày) trong khoảng ngày: xem cột ngày trước, rồi chỉ đọc đoạn dòng cần.
+ * Sheet chưa đủ cột thì đọc số cột đang có. Mỗi dòng trả về có thêm r.dong là số dòng trong sheet. */
 function docNgay_(ten,cot,tu,den){
-  const s=sh(ten), n=s.getLastRow()-1;
+  const s=sh(ten), n=s?s.getLastRow()-1:0;
   if(n<1) return [];
   const co=s.getRange(2,2,n,1).getValues().map(r=>{const d=ymd_(r[0]);return d>=tu&&d<=den;});
   const a=co.indexOf(true), b=co.lastIndexOf(true);
-  return a<0?[]:s.getRange(a+2,1,b-a+1,Math.min(cot,s.getMaxColumns())).getValues().filter((r,i)=>co[a+i]);
+  return a<0?[]:s.getRange(a+2,1,b-a+1,Math.min(cot,s.getMaxColumns())).getValues()
+    .map((r,i)=>{r.dong=a+i+2;return r;}).filter((r,i)=>co[a+i]);
 }
 /** Nhớ tạm danh mục 2 phút, dùng chung mọi người. Danh sách trống không nhớ. moi=true: bỏ bản nhớ, đọc lại sheet. */
 function nho_(khoa,moi,doc){
@@ -97,7 +101,8 @@ function ghi_(ds){
   } finally { lock.releaseLock(); }
 }
 const viec_=moi=>nho_('dm_viec',moi,()=>rows('CONG_VIEC').filter(r=>r[1]).map(r=>({ten:String(r[1]),tieuChi:String(r[2])})));
-const keHoach_=(d,moi)=>nho_('dm_kh_'+d,moi,()=>docNgay_('KE_HOACH',4,d,d).filter(r=>r[2]).map(r=>({lsx:String(r[2]),moTa:String(r[3])})));
+const keHoach_=(d,moi)=>nho_('dm_kh2_'+d,moi,()=>docNgay_('KE_HOACH',8,d,d).filter(r=>r[2]).map(r=>
+  ({lsx:String(r[2]),moTa:String(r[3]),to:String(r[4]||''),loai:[0,1,2].filter(i=>String(r[5+i]||'').trim())}))); // loai: cột F, G, H có dấu x, theo thứ tự LOAI_
 
 function doGet(){
   return HtmlService.createHtmlOutputFromFile('Index').setTitle('Hệ thống giao việc')
@@ -132,7 +137,8 @@ function setup(){
 
 /**
  * Nâng cấp Sheet. Chủ file chạy một lần trong trình soạn thảo, chạy lại không sao.
- * Thêm cột J (TO) của NHAN_SU, cột H, I, J (giờ) của DATA, và Leader trong danh sách thả xuống của VAI_TRO nếu có.
+ * Thêm cột J (TO) của NHAN_SU, cột H, I, J (giờ) của DATA, sheet GIAO_VIEC, hàng tiêu đề của LOG,
+ * Leader và Quản lý trong danh sách thả xuống của VAI_TRO nếu có; cố định hàng tiêu đề và các cột đầu.
  * Kiểm tra hết rồi mới sửa: nếu có cột vướng dữ liệu khác thì dừng, chưa đổi gì.
  */
 function nangCap(){
@@ -149,6 +155,8 @@ function nangCap(){
     return true;
   };
   const canTo=can(ns,10,['TO'],'Cột J của NHAN_SU'), canGio=can(dt,8,COT_GIO_,'Cột H, I hoặc J của DATA');
+  let gv=sh('GIAO_VIEC');
+  const canGV=!gv||can(gv,1,COT_GV_,'Sheet GIAO_VIEC');
   const them=(s,cot,ten,chu)=>{
     const du=cot+ten.length-1-s.getMaxColumns();
     if(du>0) s.insertColumnsAfter(s.getMaxColumns(),du);
@@ -160,36 +168,221 @@ function nangCap(){
   const o=ns.getRange('F2').getDataValidation();
   if(o&&o.getCriteriaType()===SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST){
     const [ds,hien]=o.getCriteriaValues();
-    if(!ds.includes('Leader')) ns.getRange(2,6,ns.getMaxRows()-1,1).setDataValidation(
-      SpreadsheetApp.newDataValidation().requireValueInList(ds.concat('Leader'),hien).setAllowInvalid(o.getAllowInvalid()).build());
+    const thieu=['Leader','Quản lý'].filter(v=>!ds.includes(v));
+    if(thieu.length) ns.getRange(2,6,ns.getMaxRows()-1,1).setDataValidation(
+      SpreadsheetApp.newDataValidation().requireValueInList(ds.concat(thieu),hien).setAllowInvalid(o.getAllowInvalid()).build());
   }
-  Logger.log(`Đã nâng cấp. NHAN_SU: ${canTo?'thêm cột TO':'đã có cột TO'}. DATA: ${canGio?'thêm cột giờ':'đã có cột giờ'}.`);
+  if(canGV){
+    if(!gv) gv=SpreadsheetApp.getActive().insertSheet('GIAO_VIEC');
+    const du=COT_GV_.length-gv.getMaxColumns(), n=()=>gv.getMaxRows();
+    if(du>0) gv.insertColumnsAfter(gv.getMaxColumns(),du);
+    gv.getRange(1,1,1,COT_GV_.length).setValues([COT_GV_]).setFontWeight('bold');
+    gv.getRange(2,2,n()-1,1).setNumberFormat('dd/MM/yyyy'); gv.getRange(2,13,n()-1,1).setNumberFormat('HH:mm dd/MM/yyyy');
+    [[5,3],[9,2],[14,2]].forEach(([c,k])=>gv.getRange(2,c,n()-1,k).setNumberFormat('@')); // tổ, tên việc, mã LSX và giờ giữ dạng chữ
+  }
+  const lg=sh('LOG'), dau=lg.getRange('A1').getValue(); // dòng 1 đang là dữ liệu thì chèn hàng tiêu đề lên trên
+  if(dau===''||dau instanceof Date){
+    if(dau) lg.insertRowBefore(1);
+    lg.getRange(1,1,1,3).setValues([['THOI_GIAN','MSNV','HANH_DONG']]).setFontWeight('bold');
+  }
+  [['NHAN_SU',3],['KE_HOACH',3],['CONG_VIEC',0],['DATA',4],['LOG',0],['GIAO_VIEC',4]].forEach(([t,c])=>{const s=sh(t); s.setFrozenRows(1); if(c) s.setFrozenColumns(c);});
+  Logger.log(`Đã nâng cấp. NHAN_SU: ${canTo?'thêm cột TO':'đã có cột TO'}. DATA: ${canGio?'thêm cột giờ':'đã có cột giờ'}. GIAO_VIEC: ${canGV?'vừa tạo':'đã có'}.`);
 }
 
 const to_=s=>String(s||'').normalize('NFC').trim().toUpperCase(); // so tên tổ không phân biệt hoa thường
-// Chưa có mật khẩu: đăng nhập lần đầu bằng MSNV và phải đổi ngay
-const taiKhoan=(r,row)=>({row,msnv:ma(r[1]),ten:r[2],pass:String(r[3]),admin:r[5]==='Admin',leader:r[5]==='Leader',active:r[6]!=='Khóa',
-  quyen:String(r[7]).split(',').filter(String),doiMK:!!r[8]||!r[3],to:String(r[9]||'').trim()});
-const vaiTro_=u=>u.admin?'Admin':u.leader?'Leader':'User';
-const coImport_=u=>u.admin||(u.leader&&u.quyen.includes('import')&&!!u.to);
+// Chưa có mật khẩu: đăng nhập lần đầu bằng MSNV và phải đổi ngay. Ô PASS không phải mã băm (ví dụ số 1) tính là chưa có mật khẩu.
+// full: toàn quyền, gồm Admin và Quản lý
+const taiKhoan=(r,row)=>{const pass=String(r[3]).includes('$')?String(r[3]):'', admin=r[5]==='Admin', ql=r[5]==='Quản lý';
+  return {row,msnv:ma(r[1]),ten:r[2],pass,admin,ql,full:admin||ql,leader:r[5]==='Leader',active:r[6]!=='Khóa',
+    quyen:String(r[7]).split(',').filter(String),doiMK:!!r[8]||!pass,to:String(r[9]||'').trim()};};
+const vaiTro_=u=>u.admin?'Admin':u.ql?'Quản lý':u.leader?'Leader':'User';
+const coGiao_=u=>u.full||(u.leader&&!!u.to&&u.quyen.includes('giaoviec'));
+const coImport_=u=>u.full||(u.leader&&u.quyen.includes('import')&&!!u.to);
 const cungTo_=(u,x)=>!!u.to&&to_(u.to)===to_(x.to);
-const need_=(u,q)=>{if(!u.admin&&!u.quyen.includes(q)) throw new Error('Bạn chưa được cấp quyền này.');};
-/** Báo cáo: Admin và người có xemtatca xem mọi người, Leader xem tổ mình, còn lại xem chính mình. */
+const need_=(u,q)=>{if(!u.full&&!u.quyen.includes(q)) throw new Error('Bạn chưa được cấp quyền này.');};
+/** Báo cáo: Admin, Quản lý và người có xemtatca xem mọi người, Leader xem tổ mình, còn lại xem chính mình. */
 function baoCao_(u,ns,p){
   if(!['tongquan','dashboard'].includes(p.view)) throw new Error('Yêu cầu không hợp lệ.');
   need_(u,p.view);
-  const all=u.admin||u.quyen.includes('xemtatca');
+  const all=u.full||u.quyen.includes('xemtatca');
   const nhom=ns.filter(r=>r[1]).map(r=>taiKhoan(r)).filter(x=>all||x.msnv===u.msnv||(u.leader&&cungTo_(u,x)));
   const xem=new Set(nhom.map(x=>x.msnv));
   const list=docNgay_('DATA',10,p.tu,p.den).filter(r=>r[2]&&(all||xem.has(ma(r[2]))))
     .map(r=>({d:ymd_(r[1]),msnv:ma(r[2]),ten:r[3],viec:String(r[4]),lsx:String(r[5]),bd:gioO_(r[7]),kt:gioO_(r[8])}));
-  return {list,tong:nhom.filter(x=>x.active).length};
+  const giao=docNgay_('GIAO_VIEC',17,p.tu,p.den).filter(r=>r[0]&&r[16]!==TT_[3]&&(all||xem.has(ma(r[2])))).map(gon_);
+  return {list,giao,nv:nhom.map(x=>({msnv:x.msnv,ten:x.ten,to:x.to,active:x.active})),tong:nhom.filter(x=>x.active).length};
 }
-const form_=(u,p)=>{need_(u,'giaoviec');return {viec:viec_(p.moi),lsx:keHoach_(p.ngay,p.moi)};};
+
+/* ---- Giao việc: mỗi việc một dòng GIAO_VIEC, gồm cả phần giao và kết quả ---- */
+/** Dòng GIAO_VIEC gửi về trình duyệt. dong: số dòng trong sheet, gửi lại khi sửa để khỏi dò cả cột ID. */
+const gon_=r=>({id:String(r[0]),dong:r.dong,d:ymd_(r[1]),msnv:ma(r[2]),ten:String(r[3]),to:String(r[4]),viec:String(r[5]),lsx:String(r[6]),loai:Math.max(0,LOAI_.indexOf(r[7])),
+  dbd:gioO_(r[8]),dkt:gioO_(r[9]),ghiChu:String(r[10]),bd:gioO_(r[13]),kt:gioO_(r[14]),tt:Math.max(0,TT_.indexOf(r[16]))});
+const quaDem_=(bd,kt)=>phutNgay_(kt)<phutNgay_(bd);
+/** Số phút tính công: việc Hành chính trừ phần trùng giờ nghỉ trưa. */
+function phutCong_(loai,bd,kt){
+  const a=phutNgay_(bd), b=a+soPhut_(bd,kt), [x,y]=NGHI_TRUA_.map(phutNgay_);
+  return b-a-(loai===LOAI_[0]?Math.max(0,Math.min(b,y)-Math.max(a,x)):0);
+}
+const congNgay_=(d,n)=>new Date(new Date(d+'T00:00:00Z').getTime()+n*864e5).toISOString().slice(0,10), homQua_=d=>congNgay_(d,-1);
+const sheetGV_=()=>{const s=sh('GIAO_VIEC'); if(!s) throw new Error('Chưa có sheet GIAO_VIEC. Chủ file chạy hàm nangCap trong Apps Script trước.'); return s;};
+function khoa_(viec){
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(20000)) throw new Error('Nhiều người đang lưu cùng lúc. Chờ vài giây rồi lưu lại.');
+  try{ const v=viec(); SpreadsheetApp.flush(); return v; } finally { lock.releaseLock(); }
+}
+/** Tìm dòng theo ID. Thử số dòng trình duyệt gửi trước, sai mới dò cả cột. Trả mảng giá trị có thêm r.dong. */
+function timGiao_(s,id,dong){
+  id=String(id||'');
+  const n=s.getLastRow(), doc=k=>{const r=s.getRange(k,1,1,17).getValues()[0]; r.dong=k; return r;};
+  if(id&&Number.isInteger(dong)&&dong>1&&dong<=n){ const r=doc(dong); if(String(r[0])===id) return r; }
+  const i=id&&n>1?s.getRange(2,1,n-1,1).getValues().findIndex(r=>String(r[0])===id):-1;
+  if(i<0) throw new Error('Việc này không còn trong sheet. Bấm Làm mới.');
+  return doc(i+2);
+}
+/** Việc của chính người đăng nhập trong ngày, kèm việc hôm trước còn dở hoặc làm qua đêm. */
+function cuaToi_(u,ngay){
+  need_(u,'giaoviec');
+  return {list:docNgay_('GIAO_VIEC',17,homQua_(ngay),ngay).filter(r=>r[0]&&r[16]!==TT_[3]&&ma(r[2])===u.msnv).map(gon_)
+    .filter(x=>x.d===ngay||x.tt===1||(x.tt===0&&x.dbd&&x.dkt&&quaDem_(x.dbd,x.dkt)))};
+}
+/** Màn hình Giao việc của một ngày: việc đã giao, danh mục và người được giao, trong một lượt gọi. */
+function dsGiao_(u,ns,p){
+  if(!coGiao_(u)) throw new Error('Bạn chưa được giao việc: cần vai trò Leader có tổ, hoặc Quản lý.');
+  sheetGV_();
+  const nv=ns.filter(r=>r[1]).map(r=>taiKhoan(r)).filter(x=>u.full||cungTo_(u,x)), co=new Set(nv.map(x=>x.msnv));
+  return {list:docNgay_('GIAO_VIEC',17,p.ngay,p.ngay).filter(r=>r[0]&&r[16]!==TT_[3]&&co.has(ma(r[2]))).map(gon_),
+    nv:nv.filter(x=>x.active).map(x=>({msnv:x.msnv,ten:x.ten,to:x.to})),viec:viec_(p.moi),lsx:keHoach_(p.ngay,p.moi)};
+}
+/**
+ * Kiểm tra các dòng giao. dong: [[số dòng, ngày, MSNV, LSX, công việc, loại giờ, giờ bắt đầu, giờ kết thúc, ghi chú]].
+ * Trả {ds, loi}. Dùng chung cho giao tay, import và sửa. giu: LSX hoặc việc đang có của dòng đang sửa, được giữ dù đã rời danh mục.
+ */
+function kiemGiao_(u,ns,dong,giu){
+  const hoa=s=>String(s??'').normalize('NFC').trim().toUpperCase(), xa=congNgay_(fmt(new Date(),'yyyy-MM-dd'),60);
+  const nv=new Map(ns.filter(r=>r[1]).map(r=>{const x=taiKhoan(r);return [x.msnv,x];}));
+  const viec=viec_(), dm=new Map(viec.map(x=>[hoa(x.ten),x.ten])), kh=new Map(), loai=new Map(LOAI_.map(x=>[hoa(x),x]));
+  const ngay=dong.filter(r=>r[3]&&ngayDung_(r[1])&&r[1]<=xa).map(r=>r[1]).sort();
+  if(ngay.length) docNgay_('KE_HOACH',3,ngay[0],ngay[ngay.length-1]).filter(r=>r[2]).forEach(r=>kh.set(ymd_(r[1])+'|'+hoa(r[2]),String(r[2])));
+  if(giu){ if(giu.lsx) kh.set(giu.d+'|'+hoa(giu.lsx),giu.lsx); else dm.set(hoa(giu.viec),giu.viec); }
+  const ds=[], loi=[];
+  dong.forEach(([so,d,m,lsx,cv,lg,bd,kt,ghiChu])=>{
+    const x=nv.get(ma(m)), L=loai.get(hoa(lg)), v=lsx?kh.get(d+'|'+hoa(lsx)):dm.get(hoa(cv));
+    const sai=!ngayDung_(d)?'Ngày không hợp lệ':d>xa?'Ngày cách hôm nay quá 60 ngày':!x?'Không có MSNV '+m:!u.full&&!cungTo_(u,x)?`MSNV ${m} không thuộc tổ của bạn`
+      :!x.active?`Tài khoản ${m} đã khóa`:lsx&&cv?'Chỉ điền LSX hoặc CONG_VIEC, không điền cả hai':!v?(lsx?`LSX ${lsx} không có trong kế hoạch ngày này`:`Không có công việc "${cv||''}"`)
+      :!L?`Loại giờ phải là ${LOAI_.join(', ')}`:loiGio_(bd,kt);
+    if(sai) loi.push([so,sai]);
+    else ds.push({so,d,x,viec:lsx?SX_:v,lsx:lsx?v:'',loai:L,bd,kt,ghiChu:safe(ghiChu??'').slice(0,200)});
+  });
+  return {ds,loi};
+}
+const khoaGiao_=(d,m,viec,lsx,loai,bd)=>JSON.stringify([d,ma(m),String(viec),String(lsx),loai,bd]);
+/** Giao nhiều việc một lần. p.thu: chỉ kiểm tra. Trùng người, ngày, việc, loại giờ và giờ bắt đầu dự kiến thì bỏ qua. */
+function giao_(u,ns,p){
+  if(!coGiao_(u)) throw new Error('Bạn chưa được giao việc: cần vai trò Leader có tổ, hoặc Quản lý.');
+  if(p.tep&&!coImport_(u)) throw new Error('Bạn chưa được cấp quyền import, hoặc chưa được gán tổ.');
+  if(!Array.isArray(p.dong)||!p.dong.length) throw new Error('Chưa có việc nào để giao.');
+  if(p.dong.length>2000) throw new Error('Mỗi lần giao tối đa 2.000 dòng. Hãy chia nhỏ.');
+  const s=sheetGV_(), {ds,loi}=kiemGiao_(u,ns,p.dong), ngay=ds.map(x=>x.d).sort();
+  const loc=()=>{ // so với việc đã giao và trong chính danh sách này
+    const da=new Set(!ds.length?[]:docNgay_('GIAO_VIEC',17,ngay[0],ngay[ngay.length-1]).filter(r=>r[0]&&r[16]!==TT_[3]).map(r=>khoaGiao_(ymd_(r[1]),r[2],r[5],r[6],r[7],gioO_(r[8]))));
+    return ds.filter(x=>{const k=khoaGiao_(x.d,x.x.msnv,x.viec,x.lsx,x.loai,x.bd); return !da.has(k)&&!!da.add(k);});
+  };
+  if(p.thu){ const moi=loc(); return {moi:moi.length,trung:ds.length-moi.length,loi}; }
+  const kq=khoa_(()=>{
+    const moi=loc(), cuoi=s.getLastRow(), luc=new Date(), thieu=cuoi+moi.length-s.getMaxRows();
+    if(!moi.length) return [];
+    if(thieu>0) s.insertRowsAfter(s.getMaxRows(),thieu);
+    [[5,3],[9,2],[14,2]].forEach(([c,k])=>s.getRange(cuoi+1,c,moi.length,k).setNumberFormat('@'));
+    const v=moi.map(x=>['G'+uid().slice(0,12),new Date(x.d+'T00:00:00+07:00'),Number(x.x.msnv),x.x.ten,x.x.to,x.viec,x.lsx,x.loai,x.bd,x.kt,x.ghiChu,Number(u.msnv),luc,'','','',TT_[0]]);
+    s.getRange(cuoi+1,1,v.length,17).setValues(v);
+    return v.map((r,i)=>{r.dong=cuoi+1+i; return gon_(r);});
+  });
+  log(u.msnv,`${p.tep?'Import giao việc':'Giao việc'}: thêm ${kq.length}, trùng ${ds.length-kq.length}, lỗi ${loi.length}, cho ${new Set(ds.map(x=>x.x.msnv)).size} người`);
+  return {luu:kq.length,trung:ds.length-kq.length,loi,list:kq};
+}
+/** Người đăng nhập có được đổi việc này không: đúng tổ, và việc đã xong thì chỉ Quản lý, Admin. */
+function suaDuoc_(u,ns,r){
+  const x=find_(r[2],ns);
+  if(!coGiao_(u)||(!u.full&&!(x&&cungTo_(u,x)))) throw new Error('Việc này không thuộc tổ của bạn.');
+  if(r[16]===TT_[3]) throw new Error('Việc này đã bị xóa. Bấm Làm mới.');
+  if(!u.full&&r[16]===TT_[2]) throw new Error('Việc đã hoàn thành. Chỉ Quản lý hoặc Admin sửa, xóa được.');
+}
+/** Điền kết quả vào dòng r và trả chuỗi lỗi, hoặc rỗng. Trống cả hai giờ là chưa bắt đầu, chỉ có giờ bắt đầu là đang làm. */
+function dienGio_(r,bd,kt){
+  if(kt&&!bd) return 'Nhập giờ bắt đầu trước';
+  if(bd&&!gioDung_(bd)) return 'Giờ không hợp lệ, cần dạng 07:30';
+  if(kt){ const l=loiGio_(bd,kt); if(l) return l; }
+  // Giờ chưa tới thì chưa nhận. Cho lệch 5 phút vì đồng hồ máy người dùng có thể nhanh hơn.
+  const d=ymd_(r[1]), luc=new Date(Date.now()+3e5), nay=fmt(luc,'yyyy-MM-dd')+' '+fmt(luc,'HH:mm');
+  if(bd&&`${d} ${bd}`>nay) return 'Giờ bắt đầu chưa tới';
+  if(kt&&`${quaDem_(bd,kt)?congNgay_(d,1):d} ${kt}`>nay) return 'Giờ kết thúc chưa tới';
+  r[13]=bd; r[14]=kt; r[15]=kt?phutCong_(r[7],bd,kt):''; r[16]=TT_[kt?2:bd?1:0];
+  return '';
+}
+const ghiGiao_=(s,r)=>{ s.getRange(r.dong,14,1,2).setNumberFormat('@'); s.getRange(r.dong,1,1,17).setValues([r.slice(0,17)]); return gon_(r); };
+/** Leader sửa một việc. p.moi: như một dòng của giao_; p.bd, p.kt: kết quả. */
+function suaGiao_(u,ns,p){
+  const s=sheetGV_();
+  const [r,truoc]=khoa_(()=>{
+    const r=timGiao_(s,p.id,p.dong); suaDuoc_(u,ns,r);
+    const cu=gon_(r), {ds:[x],loi}=kiemGiao_(u,ns,[p.moi],cu);
+    if(loi.length) throw new Error(loi[0][1]+'.');
+    if(cu.tt&&(x.d!==cu.d||x.x.msnv!==cu.msnv||x.viec!==cu.viec||x.lsx!==cu.lsx)) throw new Error('Việc đã bắt đầu nên không đổi được ngày, người hoặc nội dung. Xóa rồi giao việc mới.');
+    if(x.d!==cu.d) r[1]=new Date(x.d+'T00:00:00+07:00');
+    if(x.x.msnv!==cu.msnv){ r[2]=Number(x.x.msnv); r[3]=x.x.ten; r[4]=x.x.to; }
+    r[5]=x.viec; r[6]=x.lsx; r[7]=x.loai; r[8]=x.bd; r[9]=x.kt; r[10]=x.ghiChu;
+    const l=dienGio_(r,p.bd||'',p.kt||''); if(l) throw new Error(l+'.');
+    s.getRange(r.dong,5,1,3).setNumberFormat('@'); s.getRange(r.dong,9,1,2).setNumberFormat('@');
+    return [ghiGiao_(s,r),cu];
+  });
+  const ta=x=>`${x.msnv} ${x.lsx||x.viec} ${LOAI_[x.loai]} ${x.dbd}-${x.dkt}, làm ${x.bd||'?'}-${x.kt||'?'}`;
+  log(u.msnv,`Sửa việc ${r.id} | trước: ${ta(truoc)} | sau: ${ta(r)}`);
+  return r;
+}
+/** Xóa một hoặc nhiều việc: chỉ đổi trạng thái thành Đã xóa, giữ dòng trong sheet. */
+function xoaGiao_(u,ns,p){
+  const s=sheetGV_(), can=new Set((p.ids||[]).map(String));
+  if(!can.size||can.size>2000) throw new Error('Chọn từ 1 đến 2.000 việc để xóa.');
+  const xong=khoa_(()=>{
+    const n=s.getLastRow()-1, id=n>0?s.getRange(2,1,n,1).getValues().map(r=>can.has(String(r[0]))):[], a=id.indexOf(true), b=id.lastIndexOf(true);
+    if(a<0) throw new Error('Các việc này không còn trong sheet. Bấm Làm mới.');
+    const v=s.getRange(a+2,1,b-a+1,17).getValues(), chon=v.filter((r,i)=>id[a+i]&&r[16]!==TT_[3]);
+    chon.forEach(r=>suaDuoc_(u,ns,r));
+    s.getRange(a+2,17,v.length,1).setValues(v.map((r,i)=>[id[a+i]?TT_[3]:r[16]]));
+    return chon.map(r=>`${r[0]} (${r[2]} ${r[6]||r[5]})`);
+  });
+  log(u.msnv,`Xóa ${xong.length} việc đã giao: ${xong.slice(0,20).join(', ')}${xong.length>20?' và các việc khác':''}`);
+  return {xoa:xong.length};
+}
+/** Nhân viên ghi giờ việc của mình. p.nut: 'bd' hoặc 'kt' lấy giờ máy chủ; không có nut thì dùng p.bd, p.kt nhập tay. */
+function gio_(u,p){
+  need_(u,'giaoviec'); const s=sheetGV_();
+  return khoa_(()=>{
+    const r=timGiao_(s,p.id,p.dong), x=gon_(r), luc=new Date(), nay=fmt(luc,'yyyy-MM-dd'), g=fmt(luc,'HH:mm');
+    if(x.msnv!==u.msnv||r[16]===TT_[3]) throw new Error('Việc này không còn giao cho bạn. Bấm Làm mới.');
+    if(x.d>nay) throw new Error('Việc của ngày sau, chưa bắt đầu được.');
+    // Hôm trước: chỉ nhận việc dự kiến qua đêm, hoặc trước 6 giờ sáng
+    if(x.d<homQua_(nay)||(x.d<nay&&!quaDem_(x.dbd,x.dkt)&&g>='06:00')) throw new Error('Đã qua ngày làm việc. Nhờ Leader nhập giờ giúp.');
+    let {bd,kt}=x;
+    if(p.nut==='bd'){ if(bd) return x; bd=g; }              // bấm hai lần: giữ lần đầu
+    else if(p.nut==='kt'){
+      if(kt) return x;
+      if(!bd) throw new Error('Bấm bắt đầu trước.');
+      if(bd===g) throw new Error('Vừa bắt đầu chưa đủ một phút.');
+      kt=g;
+    } else { bd=String(p.bd||''); kt=String(p.kt||''); }
+    const l=dienGio_(r,bd,kt); if(l) throw new Error(l+'.');
+    return ghiGiao_(s,r);
+  });
+}
+/** Theo LSX, Theo công việc: chỉ Leader, Quản lý, Admin. User chỉ làm việc được giao. */
+const nhapKQ_=u=>{need_(u,'giaoviec'); if(!u.full&&!u.leader) throw new Error('Bạn chỉ nhập giờ cho việc được giao, ở mục Việc của tôi.');};
+const form_=(u,p)=>{nhapKQ_(u);return {viec:viec_(p.moi),lsx:keHoach_(p.ngay,p.moi)};};
 /** Dữ liệu màn hình đầu tiên, trả kèm lúc đăng nhập để bớt một lượt gọi. Lỗi thì bỏ qua, trang tự gọi lại. */
 function manDau_(u,ns){
   try{
-    const ngay=fmt(new Date(),'yyyy-MM-dd'), view=['dashboard','tongquan'].find(q=>u.admin||u.quyen.includes(q));
+    const ngay=fmt(new Date(),'yyyy-MM-dd'), view=['dashboard','tongquan'].find(q=>u.full||u.quyen.includes(q));
+    if(!u.full&&!u.leader&&u.quyen.includes('giaoviec')) return {loai:'cuatoi',ngay,v:cuaToi_(u,ngay)};
     if(view) return {loai:'data',ngay,v:baoCao_(u,ns,{view,tu:ngay,den:ngay})};
     return u.quyen.includes('giaoviec')?{loai:'form',ngay,v:form_(u,{ngay})}:null;
   }catch(e){ return null; }
@@ -200,7 +393,7 @@ const ngayDung_=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(new Date(d))&&new Date(
  * Mọi điều kiện, gồm tổ của từng nhân viên, đều kiểm tra lại ở đây.
  */
 function nhap_(u,ns,p){
-  need_(u,'giaoviec');
+  nhapKQ_(u);
   if(!coImport_(u)) throw new Error('Bạn chưa được cấp quyền import, hoặc chưa được gán tổ.');
   if(!['lsx','viec'].includes(p.kieu)||!Array.isArray(p.dong)||!p.dong.length) throw new Error('File không có dòng dữ liệu nào.');
   if(p.dong.length>2000) throw new Error('Mỗi lần import tối đa 2.000 dòng. Hãy tách file.');
@@ -212,7 +405,7 @@ function nhap_(u,ns,p){
   const ds=[], loi=[], gap=new Map();
   p.dong.forEach(([so,d,m,gt,bd,kt])=>{
     const x=nv.get(ma(m)), v=theoLSX?kh.get(d+'|'+hoa(gt)):dm.get(hoa(gt));
-    const sai=!ngayDung_(d)?'Ngày không hợp lệ':d>homNay?'Ngày tương lai':!x?'Không có MSNV '+m:!u.admin&&!cungTo_(u,x)?`MSNV ${m} không thuộc tổ của bạn`
+    const sai=!ngayDung_(d)?'Ngày không hợp lệ':d>homNay?'Ngày tương lai':!x?'Không có MSNV '+m:!u.full&&!cungTo_(u,x)?`MSNV ${m} không thuộc tổ của bạn`
       :!x.active?`Tài khoản ${m} đã khóa`:!v?(theoLSX?`LSX ${gt} không có trong kế hoạch ngày này`:`Không có công việc "${gt}"`):loiGio_(bd,kt);
     if(sai) return void loi.push([so,sai]);
     // Hai dòng cùng người, ngày, LSX hoặc công việc mà khác giờ: giữ dòng đầu, báo lỗi dòng sau
@@ -230,7 +423,7 @@ function find_(msnv,all=rows('NHAN_SU')){
   const i=all.findIndex(r=>ma(r[1])===ma(msnv));
   return i<0?null:taiKhoan(all[i],i+2);
 }
-const pub=u=>({msnv:u.msnv,ten:u.ten,admin:u.admin,vaiTro:vaiTro_(u),to:u.to,coImport:coImport_(u),quyen:u.quyen,doiMK:u.doiMK,homNay:fmt(new Date(),'yyyy-MM-dd')});
+const pub=u=>({msnv:u.msnv,ten:u.ten,admin:u.admin,toanQuyen:u.full,vaiTro:vaiTro_(u),to:u.to,coImport:coImport_(u),coGiao:coGiao_(u),nghi:NGHI_TRUA_,luc:Date.now(),quyen:u.quyen,doiMK:u.doiMK,homNay:fmt(new Date(),'yyyy-MM-dd')});
 
 /** tb: mã thiết bị đã từng đăng nhập đúng. Thiết bị quen đếm lần sai riêng, nên người khác nhập sai không chặn được nó. */
 function login(msnv,pass,tb){
@@ -238,8 +431,8 @@ function login(msnv,pass,tb){
   const quen=!!(u&&u.pass&&muoi&&hash_(u.pass,muoi)===tb);
   const k='fail'+ma(msnv)+(quen?'_'+muoi:''), n=Number(c.get(k)||0);
   if(n>=5) throw new Error('Sai quá 5 lần. Thử lại sau 10 phút.');
-  // Chưa có mật khẩu: nhận chính MSNV. Không áp dụng cho Admin, để tài khoản quản trị không bị bỏ ngỏ.
-  const dung=u&&u.active&&(u.pass?hash_(pass,u.pass.split('$')[0])===u.pass:!u.admin&&ma(pass)===u.msnv);
+  // Chưa có mật khẩu: nhận chính MSNV. Không áp dụng cho Admin và Quản lý, để tài khoản toàn quyền không bị bỏ ngỏ.
+  const dung=u&&u.active&&(u.pass?hash_(pass,u.pass.split('$')[0])===u.pass:!u.full&&ma(pass)===u.msnv);
   if(!dung){
     c.put(k,String(n+1),600); throw new Error('Sai MSNV, mật khẩu hoặc tài khoản đã khóa.');
   }
@@ -251,7 +444,7 @@ function api(token,action,p){
   const c=CacheService.getScriptCache(), id=c.get(token);
   if(action==='thoat'){ if(id&&id.includes('|')) c.remove(token); return true; } // chỉ xóa phiên, không xóa bộ đếm nhập sai
   const ns=id?rows('NHAN_SU'):[], u=id&&find_(id.split('|')[0],ns); // đọc NHAN_SU một lần cho cả yêu cầu
-  if(!u||!u.active||(!u.pass&&u.admin)||phien(u.msnv,u.pass)!==id) throw new Error('Phiên đã hết. Tải lại trang để đăng nhập.');
+  if(!u||!u.active||(!u.pass&&u.full)||phien(u.msnv,u.pass)!==id) throw new Error('Phiên đã hết. Tải lại trang để đăng nhập.');
   if(action==='doiMK'){
     if(String(p.moi).length<6) throw new Error('Mật khẩu cần ít nhất 6 ký tự.');
     if(ma(p.moi)===u.msnv) throw new Error('Mật khẩu mới không được trùng MSNV.');
@@ -268,7 +461,7 @@ function api(token,action,p){
   if(action==='form'){ ngayDung(); return form_(u,p); }
   if(action==='luu'){
     // p.dong: [{ten,bd,kt}], ten là LSX (kieu 'lsx', công việc ghi SX_) hoặc công việc (kieu 'viec', LSX trống)
-    need_(u,'giaoviec'); ngayDung();
+    nhapKQ_(u); ngayDung();
     if(p.ngay>fmt(new Date(),'yyyy-MM-dd')) throw new Error('Không nhập cho ngày tương lai.');
     if(!Array.isArray(p.dong)||!['lsx','viec'].includes(p.kieu)) throw new Error('Ứng dụng đã có bản mới. Tải lại trang bằng Ctrl+F5 rồi nhập lại.');
     if(!p.dong.length||p.dong.length>2000) throw new Error('Chọn từ 1 đến 2.000 mục mỗi lần lưu.');
@@ -285,11 +478,17 @@ function api(token,action,p){
   }
   if(action==='data') return baoCao_(u,ns,p);
   if(action==='nhap') return nhap_(u,ns,p);
+  if(action==='cuatoi'){ ngayDung(); return cuaToi_(u,p.ngay); }
+  if(action==='gio') return gio_(u,p);
+  if(action==='dsgiao'){ ngayDung(); return dsGiao_(u,ns,p); }
+  if(action==='giao') return giao_(u,ns,p);
+  if(action==='suagiao') return suaGiao_(u,ns,p);
+  if(action==='xoagiao') return xoaGiao_(u,ns,p);
   if(action==='nhom'){ // danh sách nhân viên cho file mẫu
     if(!coImport_(u)) throw new Error('Bạn chưa được cấp quyền import, hoặc chưa được gán tổ.');
-    return ns.filter(r=>r[1]).map(r=>taiKhoan(r)).filter(x=>x.active&&(u.admin||cungTo_(u,x))).map(x=>({msnv:x.msnv,ten:x.ten}));
+    return ns.filter(r=>r[1]).map(r=>taiKhoan(r)).filter(x=>x.active&&(u.full||cungTo_(u,x))).map(x=>({msnv:x.msnv,ten:x.ten}));
   }
-  if(!u.admin) throw new Error('Chỉ Admin được phân quyền.');
+  if(!u.full) throw new Error('Chỉ Admin và Quản lý được phân quyền.');
   if(action==='users') return ns.filter(r=>r[1]).map(r=>{const x=taiKhoan(r);
     return {msnv:x.msnv,ten:x.ten,admin:x.admin,active:x.active,quyen:x.quyen,vaiTro:vaiTro_(x),to:x.to,coMK:!!x.pass};});
   const s=sh('NHAN_SU');
@@ -301,12 +500,14 @@ function api(token,action,p){
   }
   const t=find_(p.msnv,ns); if(!t) throw new Error('Không tìm thấy tài khoản.');
   if(t.msnv===u.msnv) throw new Error('Không tự sửa tài khoản của mình ở đây.');
+  if(t.admin&&!u.admin) throw new Error('Quản lý không đổi được tài khoản Admin.');
   let temp='', ghi=action+' '+t.msnv;
   if(action==='capMK'){ temp=uid().slice(0,8); s.getRange(t.row,4).setValue(hash_(temp)); s.getRange(t.row,9).setValue(1); }
   if(action==='sua'){
     const quyen=p.quyen.filter(q=>QUYEN_.includes(q)), to=p.to===undefined?t.to:safe(p.to);
-    const vt=['Admin','Leader','User'].includes(p.vaiTro)?p.vaiTro:p.admin?'Admin':t.leader?'Leader':'User'; // trang mở từ bản cũ chỉ gửi admin
+    const vt=['Admin','Quản lý','Leader','User'].includes(p.vaiTro)?p.vaiTro:p.admin?'Admin':vaiTro_(t); // trang mở từ bản cũ chỉ gửi admin
     if(to!==t.to&&s.getRange('J1').getValue()!=='TO') throw new Error('Chưa có cột TO. Chủ file chạy hàm nangCap trong Apps Script trước.');
+    if(vt==='Admin'&&!u.admin) throw new Error('Chỉ Admin cấp được vai trò Admin.');
     const ta=(v,active,q,o)=>`${v}, ${active?'Đang dùng':'Khóa'}, quyền: ${q.join(',')||'không'}, tổ: ${o||'không'}`;
     s.getRange(t.row,6,1,3).setValues([[vt,p.active?'Đang dùng':'Khóa',quyen.join(',')]]);
     if(to!==t.to) s.getRange(t.row,10).setValue(to);
