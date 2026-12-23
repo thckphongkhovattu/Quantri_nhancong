@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><base target="_top">
+<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hệ thống giao việc</title><base target="_top">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}body{margin:0;font:13px 'Be Vietnam Pro',sans-serif;background:#eef1f5;color:#1b2a41}
@@ -80,10 +80,11 @@ function bind(submit){
     try{await submit();}catch(x){alert(x.message);}finally{b.disabled=false;}};
 }
 const store=v=>{try{if(v===undefined)return localStorage.getItem('msnv')||'';v?localStorage.setItem('msnv',v):localStorage.removeItem('msnv');}catch(e){}return '';};
+const tb=(m,v)=>{try{if(v===undefined)return localStorage.getItem('tb'+m)||'';localStorage.setItem('tb'+m,v);}catch(e){}return '';}; // mã thiết bị quen
 function loginView(){
   auth(`<h2>Đăng nhập</h2><p>Quản trị nhân công</p>${field('m','👤 Tài khoản','Nhập MSNV...')}${field('k','🔒 Mật khẩu','Nhập mật khẩu...',1)}<label class="rm"><input type="checkbox" id="r" checked>Ghi nhớ tài khoản</label><button class="go">Đăng nhập</button>`);
   $('#m').value=store();
-  bind(async()=>{const m=$('#m').value.trim(),r=await run('login',m,$('#k').value);store($('#r').checked?m:null);T=r.token;U=r.user;U.doiMK?passView():shell();});
+  bind(async()=>{const m=$('#m').value.trim(),r=await run('login',m,$('#k').value,tb(m));store($('#r').checked?m:null);if($('#r').checked&&r.tb)tb(m,r.tb);T=r.token;U=r.user;U.doiMK?passView():shell();});
 }
 function passView(){
   auth(`<h2>Đổi mật khẩu</h2><p>Mật khẩu mới từ 6 ký tự</p>${field('c','Mật khẩu hiện tại','Nhập mật khẩu hiện tại...',1)}${field('n','Mật khẩu mới','Nhập mật khẩu mới...',1)}${field('n2','Nhập lại mật khẩu mới','Nhập lại...',1)}<p></p><button class="go">Đổi mật khẩu</button><button type="button" class="back">← Quay lại</button>`);
@@ -97,7 +98,7 @@ function shell(){
   $('#root').innerHTML=`<div id="app"><nav><div class="logo">THACO</div><h3>📊 <span>Tổng hợp</span></h3>${link('dashboard','◔')}${link('tongquan','▤')}<h3>🏭 <span>Sản xuất</span></h3>${link('giaoviec','✎')}${has('phanquyen')?'<h3>🧰 <span>Hệ thống</span></h3>':''}${link('phanquyen','👤')}<div class="end"><a id="mini">« <span>Thu gọn menu</span></a><a id="out">⎋ <span>Đăng xuất</span></a></div></nav><main><header><h1>Quản trị nhân công</h1><div class="bar"><b>${esc(U.ten)}</b><button id="pw">🔑 Đổi mật khẩu</button><button id="re">⟳ Làm mới</button></div></header><section></section></main></div>`;
   document.querySelectorAll('[data-k]').forEach(a=>a.onclick=()=>open_(a.dataset.k));
   $('#mini').onclick=()=>$('#app').classList.toggle('mini');
-  $('#pw').onclick=passView;$('#out').onclick=()=>{F=null;loginView();};$('#re').onclick=()=>open_(view);
+  $('#pw').onclick=passView;$('#out').onclick=()=>{api('thoat').catch(()=>{});T=F=null;loginView();};$('#re').onclick=()=>open_(view);
   const first=['dashboard','tongquan','giaoviec','phanquyen'].find(has);if(first)open_(first);
 }
 function open_(k){view=k;document.querySelectorAll('[data-k]').forEach(a=>a.classList.toggle('on',a.dataset.k===k));
@@ -160,9 +161,9 @@ async function report(){
     const top=jobs.slice(0,8),rest=list.length-top.reduce((t,a)=>t+a[1].length,0);
     const parts=top.map(a=>[a[0],a[1].length]).concat(rest?[['Khác',rest]]:[]);
     let at=0;const stops=parts.map((a,i)=>`${COL[i]} ${at}% ${at+=a[1]/list.length*100}%`).join(',');
-    const ppl=group(list,x=>x.ten).slice(0,10),max=ppl[0][1].length;
+    const ppl=group(list,x=>x.msnv).slice(0,10),max=ppl[0][1].length,ten=a=>a[0].ten+(ppl.some(([m,b])=>m!==a[0].msnv&&b[0].ten===a[0].ten)?` (${a[0].msnv})`:'');
     html+=`<div class="charts"><div class="box"><h4>Tỷ trọng theo công việc</h4><div class="pie"><div class="donut" style="background:conic-gradient(${stops})"></div><ul>${parts.map((a,i)=>`<li><s style="background:${COL[i]}"></s>${esc(a[0])}: ${a[1]}</li>`).join('')}</ul></div></div>
-    <div class="box"><h4>Top 10 người theo số lượt</h4>${ppl.map(([t,a])=>`<div class="hbar"><span>${esc(t)}</span><div><u style="width:${a.length/max*100}%"></u></div>${a.length}</div>`).join('')}</div></div>`;
+    <div class="box"><h4>Top 10 người theo số lượt</h4>${ppl.map(([,a])=>`<div class="hbar"><span>${esc(ten(a))}</span><div><u style="width:${a.length/max*100}%"></u></div>${a.length}</div>`).join('')}</div></div>`;
   }
   html+=`<div class="box"><h4>Tổng hợp theo công việc (bấm dòng để xem chi tiết)</h4>${jobs.map(([v,a])=>`<details><summary><b>${esc(v)}</b> <mark>${a.length} dòng</mark></summary><table><tr><th>Ngày</th><th>MSNV</th><th>Họ tên</th><th>LSX</th></tr>${a.map(x=>`<tr><td>${vn(x.d)}</td><td>${x.msnv}</td><td>${esc(x.ten)}</td><td>${esc(x.lsx)}</td></tr>`).join('')}</table></details>`).join('')||'<p>Chưa có dữ liệu. Chọn khoảng ngày khác hoặc vào Giao việc để nhập.</p>'}</div>`;
   $('section').innerHTML=html;
@@ -181,7 +182,7 @@ async function phanquyen(sel){
   <div class="box"><b>Tài khoản</b><br>${sw('admin','Quyền Admin',u.admin)}${sw('active','Đang hoạt động',u.active)}</div></div></div>`;
   document.querySelectorAll('[data-m]').forEach(d=>d.onclick=()=>phanquyen(d.dataset.m));
   $('#q').oninput=e=>document.querySelectorAll('[data-m]').forEach(d=>d.hidden=!d.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
-  $('#add').onclick=async()=>{const msnv=prompt('MSNV'),ten=msnv&&prompt('Họ tên');if(!ten)return;await api('them',{msnv,ten});phanquyen(msnv);};
+  $('#add').onclick=async()=>{const msnv=prompt('MSNV'),ten=msnv&&prompt('Họ tên');if(!ten)return;const r=await api('them',{msnv,ten});phanquyen(r.msnv);};
   $('#mk').onclick=async()=>{const r=await api('capMK',{msnv:u.msnv});prompt('Mật khẩu tạm, hãy sao chép và gửi cho người dùng',r.temp);};
   document.querySelectorAll('.sw').forEach(s=>s.onchange=async()=>{const on=q=>$(`[data-q=${q}]`).checked;
     try{await api('sua',{msnv:u.msnv,admin:on('admin'),active:on('active'),quyen:['giaoviec','tongquan','dashboard','xemtatca'].filter(on)});}
