@@ -4,7 +4,7 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 ## 1. Tổng quan
 - **Mục đích:** ghi nhận mỗi nhân viên làm công việc gì, trên lệnh sản xuất (LSX) nào, vào ngày nào; tổng hợp theo ngày, công việc và người.
 - **Đơn vị dùng:** Phòng cung ứng vật tư, THACO (theo màn hình đăng nhập).
-- **Đơn vị dữ liệu:** một dòng DATA = một người + một công việc + một LSX + một ngày. Giao diện gọi là "lượt giao việc".
+- **Đơn vị dữ liệu:** một dòng DATA = một người + một công việc + một LSX (có thể trống) + một ngày. Giao diện gọi là "lượt giao việc".
 - **Người nhập:** nhân viên tự chọn việc cho chính mình. Chưa có chức năng quản lý giao việc cho người khác.
 
 | Vai trò | Được làm |
@@ -50,15 +50,16 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 | Cổng vào | `doGet`, `doPost` (chỉ cho `login`, `api`) |
 | Chạy tay, chỉ chủ file | `setup`, `capLaiMatKhauAdmin`, kiểm tra bằng `laChuFile_` |
 | Tài khoản, phiên | `taiKhoan`, `find_`, `pub`, `phien`, `login(msnv, pass, tb)` |
-| Đọc DATA theo khoảng ngày | `docData_` |
+| Đọc DATA, KE_HOACH theo khoảng ngày | `docNgay_(ten, cot, tu, den)` |
+| Danh mục có nhớ tạm 2 phút | `nho_`, `viec_`, `keHoach_` |
 | Nghiệp vụ | `api(token, action, p)` |
 
 | action | Tham số | Quyền | Trả về |
 |---|---|---|---|
 | thoat | | | true, hủy phiên |
 | doiMK | cu, moi | đã đăng nhập | true |
-| form | ngay | giaoviec | viec, lsx |
-| luu | ngay, viec, lsx[] | giaoviec | luu, trung |
+| form | ngay, moi (true: đọc lại sheet) | giaoviec | viec, lsx |
+| luu | kieu (`lsx`/`viec`), ngay, viec[], lsx[] | giaoviec | luu, trung, thieu (mục không còn trong sheet) |
 | data | view, tu, den | quyền ghi ở `view` | list, tong |
 | users | | Admin | danh sách tài khoản |
 | them | msnv, ten | Admin | msnv |
@@ -72,8 +73,9 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 | Tiện ích | `$`, `esc`, `vn`, `store` (nhớ MSNV), `tb` (mã thiết bị quen), `COL` (màu biểu đồ) |
 | Gọi máy chủ | `run`, `api` |
 | Đăng nhập, đổi mật khẩu | `SIDE`, `auth`, `field`, `bind`, `loginView`, `passView` |
-| Khung, menu | `shell`, `open_`, `MENU` |
-| Giao việc (lưới LSX, tìm kiếm) | `giaoviec` |
+| Khung, menu | `shell`, `open_`, `MENU`, `QUYEN` (menu dùng chung quyền khác tên) |
+| Tải và nhớ dữ liệu trong trang | `NHO`, `VIEC`, `MOI`, `tai`, `taiForm` |
+| Sản xuất | `theolsx` (lưới công việc, lưới LSX, tìm kiếm), `theoviec`, chung: `oViec`, `bamViec`, `luuViec` |
 | Tổng quan, Dashboard | `range`, `group`, `report` |
 | Phân quyền | `phanquyen` |
 
@@ -89,7 +91,10 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 
 ## 8. Quy tắc nghiệp vụ trong mã
 - Không nhập cho ngày tương lai. Ngày quá khứ không giới hạn.
-- Chỉ lưu LSX có trong KE_HOACH đúng ngày đó.
+- Theo LSX: chọn một hoặc nhiều công việc và LSX, mỗi công việc ghi một dòng với từng LSX. Chỉ lưu LSX có trong KE_HOACH đúng ngày đó.
+- Theo công việc: chỉ chọn công việc, cột LSX để trống, không cần kế hoạch của ngày. Báo cáo không đếm LSX trống vào số lệnh sản xuất.
+- Hai mục dùng chung quyền `giaoviec`.
+- Kế hoạch và danh mục công việc được nhớ tạm 2 phút ở máy chủ và 2 phút trong trang; báo cáo 1 phút trong trang. Sửa sheet xong bấm Làm mới để thấy ngay. Mã LSX vừa xóa khỏi KE_HOACH có thể còn lưu được trong tối đa 2 phút.
 - Chống trùng theo người + công việc + ngày + LSX. Hai người khác nhau vẫn ghi được cùng LSX.
 - Người dùng chưa sửa hoặc xóa được dòng đã lưu; phải sửa trong Google Sheets.
 - Tiêu chí và họ tên được chép vào DATA lúc lưu, đổi về sau không ảnh hưởng dòng cũ.
@@ -111,10 +116,12 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 - Sau khi sửa, ghi một dòng vào Nhật ký.
 
 ## 10. Giới hạn đã biết
-- KE_HOACH và cột ngày của DATA vẫn được đọc hết mỗi lần. Khi DATA rất lớn, nên chuyển dữ liệu cũ sang file khác.
+- Mỗi lượt gọi Apps Script mất khoảng 1,1 đến 1,8 giây dù không đọc sheet (đo 23/12/2026), nên ưu tiên giảm số lượt gọi.
+- Cột ngày của DATA vẫn được đọc hết mỗi lần; cột ngày của KE_HOACH được đọc hết khi bản nhớ tạm hết hạn. Khi DATA rất lớn, nên chuyển dữ liệu cũ sang file khác.
 - Người chưa từng đăng nhập trên thiết bị đó, hoặc tắt "Ghi nhớ tài khoản", vẫn có thể bị chặn 10 phút do người khác nhập sai.
 
 ## Nhật ký
 - 22/12/2026: thêm `doPost` và `functions/api.js` để chạy trên Cloudflare.
 - 22/12/2026: chạy thật trên Cloudflare Workers; thêm worker.js, wrangler.jsonc, thẻ viewport cho điện thoại.
 - 22/12/2026: sửa 9 vấn đề sau rà soát: chặn gọi `find` từ /exec; bảo vệ `capLaiMatKhauAdmin`, `setup`; hủy phiên khi đăng xuất hoặc đổi mật khẩu; đọc sheet ít hơn; Top 10 gộp theo MSNV; MSNV có số 0 đầu; đếm lần sai theo thiết bị quen; LOG ghi chi tiết. Viết lại bản đồ mã.
+- 23/12/2026: tách menu Giao việc thành "Theo LSX" và "Theo công việc" (không gắn LSX); nhớ tạm danh mục, dùng chung dữ liệu báo cáo, lọc công việc trong trang, báo đang tải. Không đổi cột Sheet.
