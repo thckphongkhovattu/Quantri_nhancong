@@ -2,16 +2,17 @@
 Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhật.
 
 ## 1. Tổng quan
-- **Mục đích:** ghi nhận mỗi nhân viên làm công việc gì, trên lệnh sản xuất (LSX) nào, vào ngày nào; tổng hợp theo ngày, công việc và người.
+- **Mục đích:** Leader giao việc cho người trong tổ, nhân viên bấm giờ bắt đầu và kết thúc; ghi nhận mỗi nhân viên làm công việc gì, trên lệnh sản xuất (LSX) nào, vào ngày nào; tổng hợp theo ngày, công việc và người.
 - **Đơn vị dùng:** Phòng cung ứng vật tư, THACO (theo màn hình đăng nhập).
-- **Đơn vị dữ liệu:** một dòng DATA = một người + một công việc (Theo LSX ghi "Sản xuất") + một LSX (Theo công việc để trống) + một ngày. Giao diện gọi là "lượt giao việc".
-- **Người nhập:** nhân viên tự chọn việc cho chính mình; Leader import Excel cho tổ mình; Admin import cho mọi người.
+- **Đơn vị dữ liệu:** một dòng GIAO_VIEC = một việc giao cho một người trong một ngày, gồm cả kết quả. Một dòng DATA (phần tự ghi) = một người + một công việc (Theo LSX ghi "Sản xuất") + một LSX (Theo công việc để trống) + một ngày. Giao diện gọi là "lượt giao việc".
+- **Người nhập:** Leader, Quản lý, Admin giao việc; nhân viên chỉ ghi giờ việc được giao cho mình. Theo LSX và Theo công việc (tự ghi vào DATA) chỉ còn cho Leader, Quản lý, Admin.
 
 | Vai trò | Được làm |
 |---|---|
-| User | Theo cột QUYEN; mặc định `giaoviec,tongquan`. Chỉ xem dữ liệu của mình |
-| Leader | Như User, thêm: xem dữ liệu của tổ mình; import cho người cùng tổ nếu có quyền `import` và đã gán tổ |
+| User | Việc của tôi (quyền `giaoviec`), Tổng quan, Dashboard nếu được cấp. Chỉ thấy việc và dữ liệu của mình |
+| Leader | Như User, thêm: Theo LSX, Theo công việc; xem dữ liệu tổ mình; giao, sửa, xóa việc cho người cùng tổ (cần quyền `giaoviec` và đã gán tổ); import cần thêm quyền `import`. Không sửa, xóa việc đã hoàn thành |
 | User có `xemtatca` | Xem dữ liệu mọi người trong các menu được cấp |
+| Quản lý | Toàn quyền như Admin, trừ: không đổi tài khoản Admin, không cấp vai trò Admin. Phải có mật khẩu do Admin cấp, không đăng nhập lần đầu bằng MSNV |
 | Admin | Mọi menu, xem mọi người, quản lý tài khoản. Không tự sửa tài khoản mình ở Phân quyền |
 
 ## 2. Luồng chạy
@@ -47,15 +48,17 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 ## 5. Code.gs
 | Nhóm | Hàm |
 |---|---|
-| Hằng, tiện ích | `TZ`, `ADMIN`, `sh`, `rows`, `fmt`, `uid`, `safe`, `ymd_`, `hash_`, `log`, `ma` (chuẩn hóa MSNV) |
+| Hằng, tiện ích | `LOAI_`, `TT_`, `COT_GV_`, `NGHI_TRUA_` (giờ nghỉ trưa, sửa ở đây), `TZ`, `ADMIN`, `sh`, `rows`, `fmt`, `uid`, `safe`, `ymd_`, `hash_`, `log`, `ma` (chuẩn hóa MSNV) |
 | Cổng vào | `doGet`, `doPost` (chỉ cho `login`, `api`) |
-| Chạy tay, chỉ chủ file | `setup`, `capLaiMatKhauAdmin`, `nangCap` (thêm cột TO và ba cột giờ, chạy lại không sao), kiểm tra bằng `laChuFile_` |
+| Chạy tay, chỉ chủ file | `setup`, `capLaiMatKhauAdmin`, `nangCap` (thêm cột TO, ba cột giờ, sheet GIAO_VIEC, tiêu đề LOG, vai trò trong danh sách thả xuống; cố định dòng và cột; chạy lại không sao), kiểm tra bằng `laChuFile_` |
 | Tài khoản, phiên | `taiKhoan`, `find_`, `pub`, `phien`, `login(msnv, pass, tb)` |
-| Đọc DATA, KE_HOACH theo khoảng ngày | `docNgay_(ten, cot, tu, den)` |
+| Đọc DATA, KE_HOACH, GIAO_VIEC theo khoảng ngày | `docNgay_(ten, cot, tu, den)`, mỗi dòng có thêm `r.dong` là số dòng trong sheet |
+| Giao việc | `sheetGV_`, `khoa_`, `timGiao_` (tìm theo ID), `gon_`, `dsGiao_`, `kiemGiao_` (kiểm tra chung cho giao, import, sửa), `giao_`, `suaDuoc_`, `suaGiao_`, `xoaGiao_`, `ghiGiao_` |
+| Việc của tôi | `cuaToi_`, `gio_` (bấm giờ hoặc gõ giờ), `dienGio_`, `phutCong_` (trừ nghỉ trưa), `congNgay_`, `homQua_`, `quaDem_` |
 | Danh mục có nhớ tạm 2 phút | `nho_`, `viec_`, `keHoach_` |
 | Ghi DATA | `khoaDong_`, `phanLoai_` (so trùng, tìm chồng giờ), `ghi_` (khóa, ghi một lần, tự thêm dòng trống khi sheet đầy) |
 | Giờ | `COT_GIO_`, `gioDung_`, `gioO_`, `phutNgay_`, `soPhut_`, `loiGio_` |
-| Quyền | `QUYEN_`, `vaiTro_`, `coImport_`, `cungTo_`, `need_` |
+| Quyền | `QUYEN_`, `vaiTro_`, `coGiao_`, `coImport_`, `nhapKQ_` (ai vào được Theo LSX, Theo công việc), `cungTo_`, `need_` |
 | Màn hình đầu, báo cáo, import | `manDau_`, `form_`, `baoCao_`, `nhap_` |
 | Nghiệp vụ | `api(token, action, p)` |
 
@@ -63,15 +66,21 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 |---|---|---|---|
 | thoat | | | true, hủy phiên |
 | doiMK | cu, moi | đã đăng nhập | true |
-| form | ngay, moi (true: đọc lại sheet) | giaoviec | viec, lsx |
-| luu | ngay, kieu (`lsx`/`viec`), dong [{ten, bd, kt}] | giaoviec | luu, trung, khac (tên dòng đã có nhưng khác giờ), chong [[số dòng, nội dung]], thieu |
-| data | view, tu, den | quyền ghi ở `view` | list, tong |
+| cuatoi | ngay | giaoviec | list: việc của mình trong ngày, kèm việc hôm trước còn dở hoặc qua đêm |
+| gio | id, dong, nut (`bd`/`kt`, lấy giờ máy chủ) hoặc bd, kt | giaoviec, đúng người được giao | dòng mới |
+| dsgiao | ngay, moi | quyền giao việc | list, nv, viec, lsx |
+| giao | dong [[số dòng, ngày, MSNV, LSX, công việc, loại giờ, bắt đầu, kết thúc, ghi chú]], thu, tep (true: import) | quyền giao việc; tep cần quyền import | luu hoặc moi, trung, loi, list |
+| suagiao | id, dong, moi (một dòng như `giao`), bd, kt | quyền giao việc, đúng tổ | dòng mới |
+| xoagiao | ids | quyền giao việc, đúng tổ | xoa |
+| form | ngay, moi (true: đọc lại sheet) | giaoviec, từ Leader trở lên | viec, lsx |
+| luu | ngay, kieu (`lsx`/`viec`), dong [{ten, bd, kt}] | giaoviec, từ Leader trở lên | luu, trung, khac (tên dòng đã có nhưng khác giờ), chong [[số dòng, nội dung]], thieu |
+| data | view, tu, den | quyền ghi ở `view` | list (DATA), giao (GIAO_VIEC), nv, tong |
 | nhom | | quyền import | msnv, ten của người được phép import |
 | nhap | kieu, dong [[số dòng, ngày, MSNV, giá trị, bắt đầu, kết thúc]], thu (true: chỉ kiểm tra) | quyền import | luu hoặc moi, trung, khac (số dòng), chong, loi [[số dòng, lý do]] |
-| users | | Admin | danh sách tài khoản |
-| them | msnv, ten | Admin | msnv |
-| capMK | msnv | Admin | temp |
-| sua | msnv, vaiTro, to, active, quyen[] | Admin | |
+| users | | Admin, Quản lý | danh sách tài khoản |
+| them | msnv, ten | Admin, Quản lý | msnv |
+| capMK | msnv | Admin, Quản lý | temp |
+| sua | msnv, vaiTro, to, active, quyen[] | Admin, Quản lý | |
 
 ## 6. Index.html
 | Phần | Hàm |
@@ -86,34 +95,51 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 | Giờ | `docGio` (đọc giờ gõ tay, Excel), `loiGio`, `soPhut` (cùng quy tắc với Code.gs), `gopPhut` (gộp giờ chồng nhau) |
 | Thông báo, hộp nhập, phân trang | `bao`, `hoi`, `cat`, `nutTrang`, `bamTrang`, `bang`. Không dùng `alert`, `prompt` |
 | File mẫu, import Excel | `THU_VIEN`, `thuVien`, `nutExcel`, `bamExcel`, `docTep`, `xemTruoc` |
-| Tổng quan, Dashboard | `range`, `group`, `report` |
+| Tổng quan | `range`, `group`, `report` (gộp DATA và việc giao đã có giờ) |
+| Trạng thái, số giờ | `LOAI`, `TT`, `trangThai`, `daLam`, `doanLam`, `chiaPhut` (việc trùng giờ chia đều), `dem3` (ba chỉ số chính) |
+| Dashboard theo tổ | `dash`, `o6`, `bangDG`, `xuatExcel`; bộ lọc ở `D` |
+| Giao việc | `giao`, `hopGiao`, `suaViec`, `excelGiao`, `docGiao`, `moHop`; bộ lọc ở `G`; giờ gợi ý ở `GOIY` |
+| Việc của tôi | `cuatoi`: hiện ngay khi bấm, gửi sau; lỗi thì trả lại như cũ |
+| Màn hình rộng | CSS mới nằm trong `@media(min-width:1024px)`; bộ lọc một hàng từ 1200 px |
 | Phân quyền | `phanquyen` |
 
 ## 7. Sheet (theo thứ tự cột, dòng 1 là tiêu đề)
-- NHAN_SU: STT, MSNV, HO_TEN, PASS, THOIGIAN_TAO, VAI_TRO (`Admin`/`Leader`/`User`), TRANG_THAI (`Đang dùng`/`Khóa`), QUYEN, DOI_MK (1 = phải đổi mật khẩu), TO (tên tổ, so không phân biệt hoa thường)
+- NHAN_SU: STT, MSNV, HO_TEN, PASS, THOIGIAN_TAO, VAI_TRO (`Admin`/`Quản lý`/`Leader`/`User`), TRANG_THAI (`Đang dùng`/`Khóa`), QUYEN, DOI_MK (1 = phải đổi mật khẩu), TO (tên tổ, so không phân biệt hoa thường)
 - CONG_VIEC: B công việc, C tiêu chí
-- KE_HOACH: B ngày, C LSX, D mô tả
+- KE_HOACH: B ngày, C LSX, D mô tả, E tổ, F, G, H đánh dấu x cho Hành chính, Tăng ca, Làm ca (E đến H chỉ để gợi ý lúc giao)
+- GIAO_VIEC (do `nangCap` tạo): ID, NGAY, MSNV, HO_TEN, TO, CONG_VIEC, LSX, LOAI_GIO, DK_BAT_DAU, DK_KET_THUC, GHI_CHU, NGUOI_GIAO, LUC_GIAO, BAT_DAU, KET_THUC, SO_PHUT, TRANG_THAI. Không sửa cột ID. Xóa trên web chỉ đổi trạng thái thành `Đã xóa`
 - DATA: STT, NGAY_THANG, MSNV, HO_TEN, CONG_VIEC, LSX, TIEU_CHI, BAT_DAU, KET_THUC (chữ dạng `07:30`), SO_PHUT. Dòng trước đợt 3 để trống ba cột cuối
-- LOG: thời gian, MSNV, hành động
+- LOG: THOI_GIAN, MSNV, HANH_DONG
 - GHC (không bắt buộc): `setup` đọc cột E (MSNV), F (họ tên)
 
 Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm`. Chữ dạng `2026-12-22` sẽ không được nhận.
 
 ## 8. Quy tắc nghiệp vụ trong mã
+### Giao việc
+- Loại giờ do người giao chọn (Hành chính, Tăng ca, Làm ca); cả việc tính vào loại đó. Người dùng chọn cách này ngày 23/12/2026.
+- Việc Hành chính làm qua trưa bị trừ 11:30–12:30 (giả định, sửa `NGHI_TRUA_`). Tăng ca, Làm ca không trừ.
+- Ba chỉ số: Việc giao (số việc), Giờ hoàn thành (giờ của việc đã xong), Thời gian tổng (thêm việc đang làm và giờ tự ghi trong DATA). Giờ tự ghi hiện là "Tự ghi, chưa phân loại".
+- Việc trùng giờ của cùng một người chia đều phần trùng, nên tổng không vượt giờ làm thật. SO_PHUT trong sheet là giờ của riêng từng việc, chưa chia.
+- Quá hạn: hết giờ dự kiến mà chưa bắt đầu, hoặc đã bắt đầu quá 16 giờ mà chưa kết thúc.
+- Giao trước tối đa 60 ngày, mỗi lần tối đa 2.000 dòng. Trùng người, ngày, việc, loại giờ và giờ bắt đầu dự kiến thì bỏ qua.
+- Việc đã bắt đầu không đổi được ngày, người, nội dung. Leader không sửa, xóa việc đã hoàn thành.
+- Nhân viên ghi giờ trong ngày; việc qua đêm ghi được sang hôm sau; quá hạn đó thì Leader nhập giúp. Giờ chưa tới không nhận, cho lệch 5 phút.
+- Nút bắt đầu, kết thúc lấy giờ máy chủ, không theo đồng hồ điện thoại.
+### Tự ghi và tài khoản
 - Không nhập cho ngày tương lai. Ngày quá khứ không giới hạn.
 - Theo LSX: chỉ chọn LSX, mỗi LSX một dòng, CONG_VIEC ghi "Sản xuất" (hằng `SX_`). TIEU_CHI lấy theo dòng "Sản xuất" trong CONG_VIEC nếu có. Chỉ lưu LSX có trong KE_HOACH đúng ngày đó.
 - Theo công việc: chỉ chọn công việc, cột LSX để trống, không cần kế hoạch của ngày. Báo cáo không đếm LSX trống vào số lệnh sản xuất.
 - Hai mục dùng chung quyền `giaoviec`.
 - Kế hoạch và danh mục công việc được nhớ tạm 2 phút ở máy chủ và 2 phút trong trang; báo cáo 1 phút trong trang. Sửa sheet xong bấm Làm mới để thấy ngay. Mã LSX vừa xóa khỏi KE_HOACH có thể còn lưu được trong tối đa 2 phút.
 - Chống trùng theo người + công việc + ngày + LSX. Hai người khác nhau vẫn ghi được cùng LSX.
-- Người dùng chưa sửa hoặc xóa được dòng đã lưu; phải sửa trong Google Sheets.
+- Dòng tự ghi trong DATA chưa sửa hoặc xóa được trên web; phải sửa trong Google Sheets.
 - Tiêu chí và họ tên được chép vào DATA lúc lưu, đổi về sau không ảnh hưởng dòng cũ.
 - Phiên 6 giờ tính từ lúc đăng nhập. Token chỉ ở bộ nhớ trang, nên F5 là phải đăng nhập lại.
 - Đăng xuất hủy phiên. Đổi hoặc cấp lại mật khẩu hủy mọi phiên khác của tài khoản đó.
 - Sai mật khẩu 5 lần thì MSNV đó bị chặn 10 phút. Thiết bị từng đăng nhập đúng và có bật "Ghi nhớ tài khoản" được đếm riêng, nên không bị chặn do người khác nhập sai.
 - MSNV dạng số bỏ số 0 đầu: `01234567` và `1234567` là một tài khoản.
 - LOG ghi vai trò, trạng thái và quyền trước, sau mỗi lần sửa tài khoản.
-- Tài khoản chưa có mật khẩu (trừ Admin) đăng nhập lần đầu bằng chính MSNV và phải đổi ngay; mật khẩu mới không được trùng MSNV. Quên mật khẩu thì Admin cấp mật khẩu tạm.
+- Tài khoản chưa có mật khẩu (trừ Admin, Quản lý) đăng nhập lần đầu bằng chính MSNV và phải đổi ngay; mật khẩu mới không được trùng MSNV. Quên mật khẩu thì Admin cấp mật khẩu tạm. Ô PASS không phải mã băm (ví dụ số 1) tính là chưa có mật khẩu.
 - Import: đọc trang tính đầu tiên của file .xlsx, tối đa 2.000 dòng, bỏ qua dòng trống cột LSX hoặc công việc. Xem trước rồi mới ghi; chỉ dòng hợp lệ được ghi. Mỗi lần import có một dòng LOG.
 - Giờ bắt đầu và kết thúc là bắt buộc. Kết thúc nhỏ hơn bắt đầu là làm qua đêm, tính vào ngày bắt đầu. Mỗi dòng tối đa 16 giờ để bắt lỗi gõ ngược. Quy tắc nằm ở `loiGio_` (Code.gs) và `loiGio` (Index.html), sửa thì sửa cả hai.
 - Dòng đã có thì bỏ qua, giữ giờ đã lưu; sửa giờ phải sửa trong Google Sheets (sửa cả SO_PHUT). Người dùng chọn ngày 23/12/2026. Vì vậy một người chỉ có một khoảng giờ cho mỗi LSX hoặc công việc trong ngày.
@@ -144,3 +170,4 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 - 23/12/2026: tách menu Giao việc thành "Theo LSX" và "Theo công việc" (không gắn LSX); nhớ tạm danh mục, dùng chung dữ liệu báo cáo, lọc công việc trong trang, báo đang tải. Không đổi cột Sheet.
 - 23/12/2026 (đợt 2): Theo LSX bỏ chọn công việc, ghi "Sản xuất"; vai trò Leader, cột TO (hàm `nangCap`); file mẫu và import Excel; đăng nhập lần đầu bằng MSNV; đăng nhập trả luôn màn hình đầu; ghi DATA gom một lần.
 - 23/12/2026 (đợt 3): giờ bắt đầu, kết thúc cho từng LSX và công việc, cả màn hình và import; ba cột giờ trong DATA (chạy lại `nangCap`); phân trang; thông báo trên trang; tổng thời gian trong báo cáo.
+- 23/12/2026 (đợt 4): Leader giao việc, sửa, xóa, import có sheet hướng dẫn; Việc của tôi có nút bắt đầu, kết thúc; vai trò Quản lý; Dashboard theo tổ, phân tích Hành chính, Tăng ca, Làm ca, xuất Excel; sheet GIAO_VIEC và cố định dòng cột (chạy lại `nangCap`); giao diện đầy chiều ngang ở 1366 và 1920 px.
