@@ -60,11 +60,11 @@ details{border-bottom:1px solid #e3e7ee;padding:8px 0}summary{cursor:pointer}mar
 @media(min-width:1024px){section{width:100%;padding:16px}.board button:is(:nth-child(16n+2),:nth-child(16n+4),:nth-child(16n+6),:nth-child(16n+8),:nth-child(16n+9),:nth-child(16n+11),:nth-child(16n+13),:nth-child(16n+15)){background:#e6edf7}}
 @media(max-width:1023px){.board{grid-template-columns:repeat(4,1fr)}.board button:is(:nth-child(8n+2),:nth-child(8n+4),:nth-child(8n+5),:nth-child(8n+7)){background:#e6edf7}}
 @media(max-width:599px){.board{grid-template-columns:repeat(2,1fr)}.board button:nth-child(n){background:#fff}.board button:is(:nth-child(4n+2),:nth-child(4n+3)){background:#e6edf7}}
-.board.cv{max-height:40vh;overflow-y:auto}h4 small{font-weight:400;color:#5f6b7d}section.busy{opacity:.5;pointer-events:none}
+section.busy{opacity:.5;pointer-events:none}
 .board.board button[aria-pressed=true]{background:#0b5fc7;color:#fff;box-shadow:inset 0 0 0 3px #f5b301}
 </style></head><body><div id="root"></div>
 <script>
-let T,U,view;const $=s=>document.querySelector(s);
+let T,U,view,MK='';const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const run=(fn,...a)=>window.google?.script?new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a))
   :fetch('/api',{method:'POST',body:JSON.stringify({fn,a})}).then(r=>r.json()).then(j=>{if(j.error)throw new Error(j.error);return j.data;});
@@ -86,13 +86,13 @@ const tb=(m,v)=>{try{if(v===undefined)return localStorage.getItem('tb'+m)||'';lo
 function loginView(){
   auth(`<h2>Đăng nhập</h2><p>Quản trị nhân công</p>${field('m','👤 Tài khoản','Nhập MSNV...')}${field('k','🔒 Mật khẩu','Nhập mật khẩu...',1)}<label class="rm"><input type="checkbox" id="r" checked>Ghi nhớ tài khoản</label><button class="go">Đăng nhập</button>`);
   $('#m').value=store();
-  bind(async()=>{const m=$('#m').value.trim(),r=await run('login',m,$('#k').value,tb(m));store($('#r').checked?m:null);if($('#r').checked&&r.tb)tb(m,r.tb);T=r.token;U=r.user;U.doiMK?passView():shell();});
+  bind(async()=>{const m=$('#m').value.trim(),r=await run('login',m,$('#k').value,tb(m));store($('#r').checked?m:null);if($('#r').checked&&r.tb)tb(m,r.tb);T=r.token;U=r.user;MK=U.doiMK?$('#k').value:'';NHO.clear();if(r.dau){const {loai,ngay,v}=r.dau;NHO.set(loai+ngay+(loai==='data'?ngay:''),{t:Date.now(),v});}U.doiMK?passView():shell();});
 }
 function passView(){
-  auth(`<h2>Đổi mật khẩu</h2><p>Mật khẩu mới từ 6 ký tự</p>${field('c','Mật khẩu hiện tại','Nhập mật khẩu hiện tại...',1)}${field('n','Mật khẩu mới','Nhập mật khẩu mới...',1)}${field('n2','Nhập lại mật khẩu mới','Nhập lại...',1)}<p></p><button class="go">Đổi mật khẩu</button><button type="button" class="back">← Quay lại</button>`);
-  $('.back').onclick=()=>U.doiMK?loginView():shell();
+  auth(`<h2>Đổi mật khẩu</h2><p>${MK?'Lần đầu đăng nhập, bạn cần đặt mật khẩu riêng. ':''}Từ 6 ký tự, không trùng MSNV</p>${MK?'':field('c','Mật khẩu hiện tại','Nhập mật khẩu hiện tại...',1)}${field('n','Mật khẩu mới','Nhập mật khẩu mới...',1)}${field('n2','Nhập lại mật khẩu mới','Nhập lại...',1)}<p></p><button class="go">Đổi mật khẩu</button><button type="button" class="back">← Quay lại</button>`);
+  $('.back').onclick=()=>{if(U.doiMK){MK='';loginView();}else shell();};
   bind(async()=>{if($('#n').value!==$('#n2').value)throw new Error('Hai mật khẩu mới chưa khớp.');
-    await api('doiMK',{cu:$('#c').value,moi:$('#n').value});U.doiMK=false;alert('Đã đổi mật khẩu.');shell();});
+    await api('doiMK',{cu:MK||$('#c').value,moi:$('#n').value});U.doiMK=false;MK='';alert('Đã đổi mật khẩu.');shell();});
 }
 function shell(){
   const has=k=>U.admin||(k!=='phanquyen'&&U.quyen.includes(QUYEN[k]||k));
@@ -100,7 +100,7 @@ function shell(){
   $('#root').innerHTML=`<div id="app"><nav><div class="logo">THACO</div><h3>📊 <span>Tổng hợp</span></h3>${link('dashboard','◔')}${link('tongquan','▤')}<h3>🏭 <span>Sản xuất</span></h3>${link('theolsx','🧾')}${link('theoviec','✎')}${has('phanquyen')?'<h3>🧰 <span>Hệ thống</span></h3>':''}${link('phanquyen','👤')}<div class="end"><a id="mini">« <span>Thu gọn menu</span></a><a id="out">⎋ <span>Đăng xuất</span></a></div></nav><main><header><h1>Quản trị nhân công</h1><div class="bar"><b>${esc(U.ten)}</b><button id="pw">🔑 Đổi mật khẩu</button><button id="re">⟳ Làm mới</button></div></header><section></section></main></div>`;
   document.querySelectorAll('[data-k]').forEach(a=>a.onclick=()=>open_(a.dataset.k));
   $('#mini').onclick=()=>$('#app').classList.toggle('mini');
-  $('#pw').onclick=passView;$('#out').onclick=()=>{api('thoat').catch(()=>{});T=F=VIEC=null;NHO.clear();loginView();};$('#re').onclick=()=>{const ngay=QUYEN[view]&&$('#d')?.value;NHO.clear();VIEC=null;MOI=true;open_(view,ngay);};
+  $('#pw').onclick=passView;$('#out').onclick=()=>{api('thoat').catch(()=>{});T=F=VIEC=null;MK='';NHO.clear();loginView();};$('#re').onclick=()=>{const ngay=QUYEN[view]&&$('#d')?.value;NHO.clear();VIEC=null;MOI=true;open_(view,ngay);};
   const first=['dashboard','tongquan','theolsx','phanquyen'].find(has);if(first)open_(first);
 }
 function open_(k,ngay){view=k;document.querySelectorAll('[data-k]').forEach(a=>a.classList.toggle('on',a.dataset.k===k));
@@ -117,6 +117,7 @@ async function tai(khoa,han,goi,giu){
   catch(x){if(n!==luot||!s.isConnected)return null;if(!giu)s.innerHTML='<div class="box" role="alert">Không tải được dữ liệu. Bấm Làm mới để thử lại.</div>';throw x;}
   finally{if(n===luot)s.classList.remove('busy');}
 }
+const quenBaoCao=()=>[...NHO.keys()].forEach(k=>k.startsWith('data')&&NHO.delete(k));
 let MOI=false; // bấm Làm mới: yêu cầu máy chủ đọc lại sheet
 const formKhoa=ngay=>'form'+ngay;
 async function taiForm(ngay,giu){
@@ -130,23 +131,77 @@ const bamViec=(d,sel,sau)=>e=>{const b=e.target.closest('[data-v]');if(!b)return
   sel.has(t)?sel.delete(t):sel.add(t);b.setAttribute('aria-pressed',sel.has(t));sau();};
 async function luuViec(b,p){
   b.disabled=true;
-  try{const r=await api('luu',p);[...NHO.keys()].forEach(k=>k.startsWith('data')&&NHO.delete(k));
+  try{const r=await api('luu',p);quenBaoCao();
     alert(`Đã lưu ${r.luu} dòng.`+(r.trung?` Bỏ qua ${r.trung} dòng đã lưu trước đó.`:'')+(r.thieu?.length?` Không còn trong sheet nên không lưu: ${r.thieu.join(', ')}.`:''));}
   finally{b.disabled=false;}
 }
 
-/** Theo LSX: mỗi công việc đã chọn được ghi với từng LSX đã chọn. */
+/* ---- Import Excel. Thư viện chỉ tải khi bấm nút; integrity chặn file bị thay đổi. ---- */
+const THU_VIEN={doc:['read-excel-file@9.3.32/bundle/read-excel-file.min.js','sha384-GmSnioUHKlhBBGNHvC8fLZRgn/7RkHezxajtackuxzWioX1Tz0tKG1pcSwFA6UKR','readXlsxFile'],
+  ghi:['write-excel-file@4.1.23/bundle/write-excel-file.min.js','sha384-Wij8TGA+/zHd2iFlkagAVOFUssTBvOQl8+B2USQt57gPihIS/XjJ/L2/3XrSxqLO','writeXlsxFile']};
+async function thuVien(k){
+  const [duong,ma,ten]=THU_VIEN[k];
+  for(const goc of ['https://cdn.jsdelivr.net/npm/','https://unpkg.com/']){
+    if(window[ten])break;
+    await new Promise(xong=>{const s=document.createElement('script');s.src=goc+duong;s.integrity=ma;s.crossOrigin='anonymous';s.onload=s.onerror=xong;document.head.append(s);});
+  }
+  if(!window[ten])throw new Error('Không tải được thư viện Excel. Kiểm tra mạng rồi thử lại.');
+  return window[ten];
+}
+const COT={lsx:'LSX',viec:'CONG_VIEC'};
+const nutExcel=()=>U.coImport?'<span style="flex:1"></span><button id="mau">Tải file mẫu</button><button id="nhap">Import Excel</button><input type="file" id="tep" accept=".xlsx" hidden>':'';
+/** ngay(): ngày đang chọn; ds(): danh mục [tên, mô tả] cho trang tính thứ hai của file mẫu. */
+function bamExcel(kieu,ngay,ds){
+  if(!U.coImport)return;
+  const ban=(b,chu,viec)=>async()=>{const cu=b.textContent;b.disabled=true;b.textContent=chu;try{await viec();}finally{b.disabled=false;b.textContent=cu;}};
+  $('#mau').onclick=ban($('#mau'),'Đang tạo file…',async()=>{
+    const [ghi,nv]=await Promise.all([thuVien('ghi'),NHO.get('nhom')?.v||api('nhom')]);NHO.set('nhom',{t:Date.now(),v:nv});
+    const dau=a=>a.map(value=>({value,fontWeight:'bold'})),d=new Date(ngay()+'T00:00:00Z');
+    await ghi([{sheet:'Nhap',data:[dau(['NGAY','MSNV','HO_TEN',COT[kieu]]),...nv.map(x=>[{value:d,type:Date,format:'dd/mm/yyyy'},Number(x.msnv)||x.msnv,String(x.ten),null])],columns:[{width:13},{width:12},{width:28},{width:28}]},
+      {sheet:'Danh muc',data:[dau([COT[kieu],kieu==='lsx'?'MO_TA':'TIEU_CHI']),...ds().map(r=>r.map(x=>x||null))],columns:[{width:28},{width:40}]}]).toFile(`Mau_${kieu==='lsx'?'theo_LSX':'theo_cong_viec'}_${ngay()}.xlsx`);
+  });
+  $('#nhap').onclick=()=>$('#tep').click();
+  $('#tep').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)await ban($('#nhap'),'Đang kiểm tra…',async()=>{
+    const o=$('#nhap'),dong=await docTep(f,kieu),r=await api('nhap',{kieu,dong,thu:true});if(o.isConnected)xemTruoc(kieu,f.name,dong,r);})();};
+}
+const ngayO=v=>{if(v instanceof Date)return isNaN(v)?'':v.toISOString().slice(0,10);
+  const s=String(v??'').trim(),m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);return m?`${m[3]}-${m[2].padStart(2,0)}-${m[1].padStart(2,0)}`:s;};
+/** Đọc trang tính đầu tiên thành [[số dòng, ngày, MSNV, giá trị]]. Dòng để trống cột LSX hoặc công việc được bỏ qua. */
+async function docTep(f,kieu){
+  if(f.size>5e6)throw new Error('File quá lớn, tối đa 5 MB.');
+  const doc=await thuVien('doc');let r;
+  try{r=await doc(f);}catch(x){throw new Error('Không đọc được file. Hãy dùng file .xlsx tải từ nút Tải file mẫu.');}
+  if(r[0]&&!Array.isArray(r[0]))r=r[0].data;
+  const dau=(r[0]||[]).map(x=>String(x??'').trim().toUpperCase()),[n,m,g]=['NGAY','MSNV',COT[kieu]].map(c=>dau.indexOf(c));
+  if(n<0||m<0||g<0)throw new Error(`File cần có các cột NGAY, MSNV, ${COT[kieu]} ở dòng đầu. Hãy dùng đúng file mẫu của màn hình này.`);
+  const co=x=>x!=null&&String(x).trim()!=='';
+  const dong=r.map((x,i)=>[i+1,ngayO(x[n]),String(x[m]??'').trim(),String(x[g]??'').trim()]).slice(1).filter(x=>co(x[3]));
+  if(!dong.length)throw new Error(`Chưa có dòng nào điền cột ${COT[kieu]}.`);
+  if(dong.length>2000)throw new Error(`File có ${dong.length} dòng, mỗi lần import tối đa 2.000 dòng. Hãy tách file.`);
+  return dong;
+}
+const dsLoi=loi=>loi.length?`<table><tr><th>Dòng Excel</th><th>Lý do</th></tr>${loi.map(([d,l])=>`<tr><td>${d}</td><td>${esc(l)}</td></tr>`).join('')}</table>`:'';
+function xemTruoc(kieu,ten,dong,r){
+  $('#xem').innerHTML=`<div class="box"><h4>Kiểm tra file ${esc(ten)}</h4><p role="status">${r.moi} dòng sẽ ghi, ${r.trung} dòng trùng sẽ bỏ qua, ${r.loi.length} dòng lỗi không ghi.</p>
+  <div class="bar" style="margin-bottom:8px">${r.moi?`<button class="p" id="ghi">Ghi ${r.moi} dòng</button>`:''}<button id="huy">${r.moi?'Hủy':'Đóng'}</button></div>${dsLoi(r.loi)}</div>`;
+  $('#huy').onclick=()=>$('#xem').innerHTML='';
+  if(r.moi)$('#ghi').onclick=async e=>{const b=e.target;b.disabled=true;b.textContent='Đang ghi…';
+    try{const k=await api('nhap',{kieu,dong});quenBaoCao();
+      if(b.isConnected){$('#xem').innerHTML=`<div class="box"><p role="status">Đã ghi ${k.luu} dòng, bỏ qua ${k.trung} dòng trùng, ${k.loi.length} dòng lỗi.</p>${dsLoi(k.loi)}</div>`;}
+      else alert(`Đã ghi ${k.luu} dòng.`);}
+    catch(x){b.disabled=false;b.textContent=`Ghi ${r.moi} dòng`;throw x;}};
+}
+
+/** Theo LSX: mỗi LSX đã chọn ghi một dòng, máy chủ điền công việc "Sản xuất". */
 async function theolsx(ngay){
   const giu=!!ngay;ngay=ngay||U.homNay;const d=await taiForm(ngay,giu);if(!d)return;
-  const all=[...new Map(d.lsx.map(x=>[x.lsx,x])).values()],sel=new Set(),cv=new Set();let shown=all;
-  $('section').innerHTML=`<div class="box bar"><label for="d" style="margin:0">Ngày</label><input type="date" id="d" value="${ngay}" max="${U.homNay}"></div>
-  <div class="box"><h4>Công việc <small id="ncv"></small></h4><div id="viec" class="board cv">${oViec(d.viec,cv)}</div></div>
+  const all=[...new Map(d.lsx.map(x=>[x.lsx,x])).values()],sel=new Set();let shown=all;
+  $('section').innerHTML=`<div class="box bar"><label for="d" style="margin:0">Ngày</label><input type="date" id="d" value="${ngay}" max="${U.homNay}">${nutExcel()}</div><div id="xem"></div>
   <div class="box"><h4>Lệnh sản xuất</h4><textarea id="find" rows="2" aria-label="Tìm lệnh sản xuất" placeholder="Tìm LSX. Có thể dán nhiều mã, mỗi mã một dòng hoặc cách nhau dấu phẩy"></textarea>
   <div class="bar"><button id="all">Chọn tất cả kết quả</button><button id="none">Bỏ chọn kết quả</button><button id="clear">Bỏ chọn toàn bộ</button><span id="info" style="flex:1"></span><button class="p" id="save">Lưu kết quả</button></div>
   <p id="miss" role="status"></p><div id="grid" class="board"></div></div>`;
   const count=()=>{const hid=sel.size-shown.filter(x=>sel.has(x.lsx)).length;
-    $('#info').textContent=`Hiện ${shown.length}/${all.length} LSX. Đã chọn ${sel.size}`+(hid?` (${hid} mã ngoài kết quả tìm).`:'.');
-    $('#ncv').textContent=`Đã chọn ${cv.size}`;const n=sel.size*cv.size;$('#save').textContent=n?`Lưu ${n} dòng`:'Lưu kết quả';};
+    $('#info').textContent=`Hiện ${shown.length}/${all.length} LSX. Đã chọn ${sel.size}`+(hid?` (${hid} mã ngoài kết quả tìm).`:'.');};
   const draw=()=>{
     $('#grid').innerHTML=shown.map(x=>`<button type="button" data-l="${esc(x.lsx)}" aria-pressed="${sel.has(x.lsx)}"><b>${esc(x.lsx)}</b><small>${esc(x.moTa)}</small></button>`).join('')||`<p>${all.length?'Không có LSX khớp.':'Ngày này chưa có LSX. Chọn ngày khác hoặc bổ sung ở sheet KE_HOACH.'}</p>`;
     count();};
@@ -161,11 +216,11 @@ async function theolsx(ngay){
   $('#all').onclick=()=>{shown.forEach(x=>sel.add(x.lsx));draw();};
   $('#none').onclick=()=>{shown.forEach(x=>sel.delete(x.lsx));draw();};
   $('#clear').onclick=()=>{sel.clear();draw();};
-  $('#viec').onclick=bamViec(d.viec,cv,count);
+  bamExcel('lsx',()=>ngay,()=>all.map(x=>[x.lsx,x.moTa]));
   $('#d').onchange=e=>theolsx(e.target.value||U.homNay);
   $('#save').onclick=async e=>{
-    if(!cv.size||!sel.size)return alert('Chọn ít nhất một công việc và một LSX.');
-    await luuViec(e.target,{kieu:'lsx',ngay,viec:[...cv],lsx:[...sel]});if(!e.target.isConnected)return;sel.clear();draw();};
+    if(!sel.size)return alert('Chọn ít nhất một LSX.');
+    await luuViec(e.target,{kieu:'lsx',ngay,lsx:[...sel]});if(!e.target.isConnected)return;sel.clear();draw();};
   draw();
 }
 
@@ -174,12 +229,13 @@ async function theoviec(ngay){
   ngay=ngay||U.homNay;
   if(!VIEC||MOI){if(!await taiForm(ngay))return;}else{luot++;$('section').classList.remove('busy');}
   const d=VIEC,cv=new Set();
-  $('section').innerHTML=`<div class="box bar"><label for="d" style="margin:0">Ngày</label><input type="date" id="d" value="${ngay}" max="${U.homNay}"></div>
+  $('section').innerHTML=`<div class="box bar"><label for="d" style="margin:0">Ngày</label><input type="date" id="d" value="${ngay}" max="${U.homNay}">${nutExcel()}</div><div id="xem"></div>
   <div class="box"><h4>Công việc (không gắn LSX)</h4><div class="bar" style="margin-bottom:10px"><button id="clear">Bỏ chọn toàn bộ</button><span id="info" style="flex:1"></span><button class="p" id="save">Lưu kết quả</button></div>
   <div id="viec" class="board"></div></div>`;
   const count=()=>$('#info').textContent=`Đã chọn ${cv.size}/${d.length} công việc.`;
   const draw=()=>{$('#viec').innerHTML=oViec(d,cv);count();};
   $('#viec').onclick=bamViec(d,cv,count);
+  bamExcel('viec',()=>$('#d').value||U.homNay,()=>d.map(x=>[x.ten,x.tieuChi]));
   $('#clear').onclick=()=>{cv.clear();draw();};
   $('#save').onclick=async e=>{const o=$('#d');
     if(!o.value)return alert('Chọn ngày.');
@@ -225,20 +281,28 @@ async function report(giu){
   document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const [tu,den]=range(b.dataset.r);set({tu,den});});
   $('#rs').onclick=()=>set({tu:U.homNay,den:U.homNay,viec:''});
 }
-async function phanquyen(sel){
-  MOI=false;const us=await tai('users',0,()=>api('users'),!!sel);if(!us)return;const u=us.find(x=>x.msnv===sel)||us[0];
+async function phanquyen(sel,co){
+  MOI=false;const us=co||await tai('users',0,()=>api('users'),!!sel);if(!us)return;const u=us.find(x=>x.msnv===sel)||us[0];
   const sw=(k,t,on)=>`<label><input type="checkbox" class="sw" data-q="${k}" ${on?'checked':''}>${t}</label>`;
-  $('section').innerHTML=`<div class="box bar"><button class="p" id="add">Thêm user</button><input id="q" placeholder="Tìm tài khoản, họ tên"></div><div class="split"><div class="box list">${us.map(x=>`<div data-m="${x.msnv}" class="${x===u?'on':''}"><b>${esc(x.ten)}</b><br>${x.msnv}, ${x.admin?'Admin':'Người dùng'}</div>`).join('')}</div>
+  const loc=$('#q')?.value||'';
+  $('section').innerHTML=`<div class="box bar"><button class="p" id="add">Thêm user</button><input id="q" aria-label="Tìm tài khoản" placeholder="Tìm tài khoản, họ tên, tổ" value="${esc(loc)}"></div><div class="split"><div class="box list">${us.map(x=>`<div data-m="${x.msnv}" class="${x===u?'on':''}"><b>${esc(x.ten)}</b><br>${x.msnv}, ${x.vaiTro}${x.to?', '+esc(x.to):''}${x.coMK?'':'<br><small>Chưa đặt mật khẩu</small>'}</div>`).join('')}</div>
   <div style="flex:1"><div class="box bar"><b style="flex:1">${esc(u.ten)}</b><button id="mk">Cấp mật khẩu tạm</button></div>
+  <div class="box"><b>Vai trò và tổ</b><div class="bar" style="margin-top:8px"><label>Vai trò <select id="vt">${['Admin','Leader','User'].map(v=>`<option ${v===u.vaiTro?'selected':''}>${v}</option>`).join('')}</select></label>
+  <label>Tổ <input id="to" list="dsto" value="${esc(u.to)}" placeholder="Tên tổ"></label><datalist id="dsto">${[...new Set(us.map(x=>x.to).filter(Boolean))].map(t=>`<option value="${esc(t)}">`).join('')}</datalist></div>
+  ${u.vaiTro==='Leader'?sw('import','Import hàng loạt cho tổ',u.quyen.includes('import'))+(u.to?'':'<p role="status">Leader cần có tổ mới import được.</p>'):''}</div>
   <div class="box"><b>Xem menu</b><br>${['giaoviec','tongquan','dashboard'].map(k=>sw(k,MENU[k],u.quyen.includes(k))).join('')}${sw('xemtatca','Xem dữ liệu mọi người',u.quyen.includes('xemtatca'))}</div>
-  <div class="box"><b>Tài khoản</b><br>${sw('admin','Quyền Admin',u.admin)}${sw('active','Đang hoạt động',u.active)}</div></div></div>`;
-  document.querySelectorAll('[data-m]').forEach(d=>d.onclick=()=>phanquyen(d.dataset.m));
-  $('#q').oninput=e=>document.querySelectorAll('[data-m]').forEach(d=>d.hidden=!d.textContent.toLowerCase().includes(e.target.value.toLowerCase()));
+  <div class="box"><b>Tài khoản</b><br>${sw('active','Đang hoạt động',u.active)}</div></div></div>`;
+  document.querySelectorAll('[data-m]').forEach(d=>d.onclick=()=>phanquyen(d.dataset.m,us));
+  const tim=()=>document.querySelectorAll('[data-m]').forEach(d=>d.hidden=!d.textContent.toLowerCase().includes($('#q').value.toLowerCase()));
+  $('#q').oninput=tim;tim();
   $('#add').onclick=async()=>{const msnv=prompt('MSNV'),ten=msnv&&prompt('Họ tên');if(!ten)return;const r=await api('them',{msnv,ten});phanquyen(r.msnv);};
-  $('#mk').onclick=async()=>{const r=await api('capMK',{msnv:u.msnv});prompt('Mật khẩu tạm, hãy sao chép và gửi cho người dùng',r.temp);};
-  document.querySelectorAll('.sw').forEach(s=>s.onchange=async()=>{const on=q=>$(`[data-q=${q}]`).checked;
-    try{await api('sua',{msnv:u.msnv,admin:on('admin'),active:on('active'),quyen:['giaoviec','tongquan','dashboard','xemtatca'].filter(on)});}
-    finally{phanquyen(u.msnv);}});
+  $('#mk').onclick=async()=>{const r=await api('capMK',{msnv:u.msnv});u.coMK=true;prompt('Mật khẩu tạm, hãy sao chép và gửi cho người dùng',r.temp);};
+  const luu=async()=>{const on=q=>!!$(`[data-q=${q}]`)?.checked,vaiTro=$('#vt').value,n=luot,s=$('section');
+    const quyen=['giaoviec','tongquan','dashboard','xemtatca','import'].filter(q=>q==='import'&&vaiTro==='Leader'&&u.vaiTro!=='Leader'?true:on(q)); // vừa thành Leader: bật sẵn import
+    const moi={vaiTro,to:$('#to').value.trim(),active:on('active'),quyen};s.classList.add('busy');
+    try{await api('sua',{msnv:u.msnv,admin:vaiTro==='Admin',...moi});Object.assign(u,moi);}
+    finally{if(n===luot&&s.isConnected){s.classList.remove('busy');phanquyen(u.msnv,us);}}};
+  document.querySelectorAll('.sw,#vt,#to').forEach(s=>s.onchange=luu);
 }
 loginView();
 </script></body></html>
