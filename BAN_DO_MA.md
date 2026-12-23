@@ -49,11 +49,12 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 |---|---|
 | Hằng, tiện ích | `TZ`, `ADMIN`, `sh`, `rows`, `fmt`, `uid`, `safe`, `ymd_`, `hash_`, `log`, `ma` (chuẩn hóa MSNV) |
 | Cổng vào | `doGet`, `doPost` (chỉ cho `login`, `api`) |
-| Chạy tay, chỉ chủ file | `setup`, `capLaiMatKhauAdmin`, `nangCap` (thêm cột TO, chạy lại không sao), kiểm tra bằng `laChuFile_` |
+| Chạy tay, chỉ chủ file | `setup`, `capLaiMatKhauAdmin`, `nangCap` (thêm cột TO và ba cột giờ, chạy lại không sao), kiểm tra bằng `laChuFile_` |
 | Tài khoản, phiên | `taiKhoan`, `find_`, `pub`, `phien`, `login(msnv, pass, tb)` |
 | Đọc DATA, KE_HOACH theo khoảng ngày | `docNgay_(ten, cot, tu, den)` |
 | Danh mục có nhớ tạm 2 phút | `nho_`, `viec_`, `keHoach_` |
-| Ghi DATA | `khoaDong_`, `locTrung_` (chống trùng), `ghi_` (khóa, ghi một lần) |
+| Ghi DATA | `khoaDong_`, `phanLoai_` (so trùng, tìm chồng giờ), `ghi_` (khóa, ghi một lần, tự thêm dòng trống khi sheet đầy) |
+| Giờ | `COT_GIO_`, `gioDung_`, `gioO_`, `phutNgay_`, `soPhut_`, `loiGio_` |
 | Quyền | `QUYEN_`, `vaiTro_`, `coImport_`, `cungTo_`, `need_` |
 | Màn hình đầu, báo cáo, import | `manDau_`, `form_`, `baoCao_`, `nhap_` |
 | Nghiệp vụ | `api(token, action, p)` |
@@ -63,10 +64,10 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 | thoat | | | true, hủy phiên |
 | doiMK | cu, moi | đã đăng nhập | true |
 | form | ngay, moi (true: đọc lại sheet) | giaoviec | viec, lsx |
-| luu | ngay, kieu `lsx` + lsx[] hoặc kieu `viec` + viec[] | giaoviec | luu, trung, thieu (mục không còn trong sheet) |
+| luu | ngay, kieu (`lsx`/`viec`), dong [{ten, bd, kt}] | giaoviec | luu, trung, khac (tên dòng đã có nhưng khác giờ), chong [[số dòng, nội dung]], thieu |
 | data | view, tu, den | quyền ghi ở `view` | list, tong |
 | nhom | | quyền import | msnv, ten của người được phép import |
-| nhap | kieu, dong [[số dòng, ngày, MSNV, giá trị]], thu (true: chỉ kiểm tra) | quyền import | luu hoặc moi, trung, loi [[số dòng, lý do]] |
+| nhap | kieu, dong [[số dòng, ngày, MSNV, giá trị, bắt đầu, kết thúc]], thu (true: chỉ kiểm tra) | quyền import | luu hoặc moi, trung, khac (số dòng), chong, loi [[số dòng, lý do]] |
 | users | | Admin | danh sách tài khoản |
 | them | msnv, ten | Admin | msnv |
 | capMK | msnv | Admin | temp |
@@ -81,7 +82,9 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 | Đăng nhập, đổi mật khẩu | `SIDE`, `auth`, `field`, `bind`, `loginView`, `passView` |
 | Khung, menu | `shell`, `open_`, `MENU`, `QUYEN` (menu dùng chung quyền khác tên) |
 | Tải và nhớ dữ liệu trong trang | `NHO`, `VIEC`, `MOI`, `tai`, `taiForm` |
-| Sản xuất | `theolsx` (lưới LSX, tìm kiếm), `theoviec`, chung: `oViec`, `bamViec`, `luuViec` |
+| Sản xuất | `theolsx`, `theoviec` nạp dữ liệu; `manNhap` vẽ màn hình chung; `NHAP` giữ phần đang nhập dở; `CHU` lời hiển thị |
+| Giờ | `docGio` (đọc giờ gõ tay, Excel), `loiGio`, `soPhut` (cùng quy tắc với Code.gs), `gopPhut` (gộp giờ chồng nhau) |
+| Thông báo, hộp nhập, phân trang | `bao`, `hoi`, `cat`, `nutTrang`, `bamTrang`, `bang`. Không dùng `alert`, `prompt` |
 | File mẫu, import Excel | `THU_VIEN`, `thuVien`, `nutExcel`, `bamExcel`, `docTep`, `xemTruoc` |
 | Tổng quan, Dashboard | `range`, `group`, `report` |
 | Phân quyền | `phanquyen` |
@@ -90,7 +93,7 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 - NHAN_SU: STT, MSNV, HO_TEN, PASS, THOIGIAN_TAO, VAI_TRO (`Admin`/`Leader`/`User`), TRANG_THAI (`Đang dùng`/`Khóa`), QUYEN, DOI_MK (1 = phải đổi mật khẩu), TO (tên tổ, so không phân biệt hoa thường)
 - CONG_VIEC: B công việc, C tiêu chí
 - KE_HOACH: B ngày, C LSX, D mô tả
-- DATA: STT, NGAY_THANG, MSNV, HO_TEN, CONG_VIEC, LSX, TIEU_CHI
+- DATA: STT, NGAY_THANG, MSNV, HO_TEN, CONG_VIEC, LSX, TIEU_CHI, BAT_DAU, KET_THUC (chữ dạng `07:30`), SO_PHUT. Dòng trước đợt 3 để trống ba cột cuối
 - LOG: thời gian, MSNV, hành động
 - GHC (không bắt buộc): `setup` đọc cột E (MSNV), F (họ tên)
 
@@ -112,6 +115,10 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 - LOG ghi vai trò, trạng thái và quyền trước, sau mỗi lần sửa tài khoản.
 - Tài khoản chưa có mật khẩu (trừ Admin) đăng nhập lần đầu bằng chính MSNV và phải đổi ngay; mật khẩu mới không được trùng MSNV. Quên mật khẩu thì Admin cấp mật khẩu tạm.
 - Import: đọc trang tính đầu tiên của file .xlsx, tối đa 2.000 dòng, bỏ qua dòng trống cột LSX hoặc công việc. Xem trước rồi mới ghi; chỉ dòng hợp lệ được ghi. Mỗi lần import có một dòng LOG.
+- Giờ bắt đầu và kết thúc là bắt buộc. Kết thúc nhỏ hơn bắt đầu là làm qua đêm, tính vào ngày bắt đầu. Mỗi dòng tối đa 16 giờ để bắt lỗi gõ ngược. Quy tắc nằm ở `loiGio_` (Code.gs) và `loiGio` (Index.html), sửa thì sửa cả hai.
+- Dòng đã có thì bỏ qua, giữ giờ đã lưu; sửa giờ phải sửa trong Google Sheets (sửa cả SO_PHUT). Người dùng chọn ngày 23/12/2026. Vì vậy một người chỉ có một khoảng giờ cho mỗi LSX hoặc công việc trong ngày.
+- Chồng giờ chỉ cảnh báo, vẫn ghi. Tổng thời gian trong báo cáo gộp phần chồng nhau của cùng một người trong ngày.
+- Phân trang tại trình duyệt: lưới 40 ô, bảng 20 dòng, tài khoản 15 người.
 
 ## 9. Quy tắc khi sửa
 - Trình phương án và chờ duyệt trước khi sửa mã.
@@ -136,3 +143,4 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 - 22/12/2026: sửa 9 vấn đề sau rà soát: chặn gọi `find` từ /exec; bảo vệ `capLaiMatKhauAdmin`, `setup`; hủy phiên khi đăng xuất hoặc đổi mật khẩu; đọc sheet ít hơn; Top 10 gộp theo MSNV; MSNV có số 0 đầu; đếm lần sai theo thiết bị quen; LOG ghi chi tiết. Viết lại bản đồ mã.
 - 23/12/2026: tách menu Giao việc thành "Theo LSX" và "Theo công việc" (không gắn LSX); nhớ tạm danh mục, dùng chung dữ liệu báo cáo, lọc công việc trong trang, báo đang tải. Không đổi cột Sheet.
 - 23/12/2026 (đợt 2): Theo LSX bỏ chọn công việc, ghi "Sản xuất"; vai trò Leader, cột TO (hàm `nangCap`); file mẫu và import Excel; đăng nhập lần đầu bằng MSNV; đăng nhập trả luôn màn hình đầu; ghi DATA gom một lần.
+- 23/12/2026 (đợt 3): giờ bắt đầu, kết thúc cho từng LSX và công việc, cả màn hình và import; ba cột giờ trong DATA (chạy lại `nangCap`); phân trang; thông báo trên trang; tổng thời gian trong báo cáo.
