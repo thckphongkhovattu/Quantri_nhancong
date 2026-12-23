@@ -4,12 +4,13 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 ## 1. Tổng quan
 - **Mục đích:** ghi nhận mỗi nhân viên làm công việc gì, trên lệnh sản xuất (LSX) nào, vào ngày nào; tổng hợp theo ngày, công việc và người.
 - **Đơn vị dùng:** Phòng cung ứng vật tư, THACO (theo màn hình đăng nhập).
-- **Đơn vị dữ liệu:** một dòng DATA = một người + một công việc + một LSX (có thể trống) + một ngày. Giao diện gọi là "lượt giao việc".
-- **Người nhập:** nhân viên tự chọn việc cho chính mình. Chưa có chức năng quản lý giao việc cho người khác.
+- **Đơn vị dữ liệu:** một dòng DATA = một người + một công việc (Theo LSX ghi "Sản xuất") + một LSX (Theo công việc để trống) + một ngày. Giao diện gọi là "lượt giao việc".
+- **Người nhập:** nhân viên tự chọn việc cho chính mình; Leader import Excel cho tổ mình; Admin import cho mọi người.
 
 | Vai trò | Được làm |
 |---|---|
 | User | Theo cột QUYEN; mặc định `giaoviec,tongquan`. Chỉ xem dữ liệu của mình |
+| Leader | Như User, thêm: xem dữ liệu của tổ mình; import cho người cùng tổ nếu có quyền `import` và đã gán tổ |
 | User có `xemtatca` | Xem dữ liệu mọi người trong các menu được cấp |
 | Admin | Mọi menu, xem mọi người, quản lý tài khoản. Không tự sửa tài khoản mình ở Phân quyền |
 
@@ -48,10 +49,13 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 |---|---|
 | Hằng, tiện ích | `TZ`, `ADMIN`, `sh`, `rows`, `fmt`, `uid`, `safe`, `ymd_`, `hash_`, `log`, `ma` (chuẩn hóa MSNV) |
 | Cổng vào | `doGet`, `doPost` (chỉ cho `login`, `api`) |
-| Chạy tay, chỉ chủ file | `setup`, `capLaiMatKhauAdmin`, kiểm tra bằng `laChuFile_` |
+| Chạy tay, chỉ chủ file | `setup`, `capLaiMatKhauAdmin`, `nangCap` (thêm cột TO, chạy lại không sao), kiểm tra bằng `laChuFile_` |
 | Tài khoản, phiên | `taiKhoan`, `find_`, `pub`, `phien`, `login(msnv, pass, tb)` |
 | Đọc DATA, KE_HOACH theo khoảng ngày | `docNgay_(ten, cot, tu, den)` |
 | Danh mục có nhớ tạm 2 phút | `nho_`, `viec_`, `keHoach_` |
+| Ghi DATA | `khoaDong_`, `locTrung_` (chống trùng), `ghi_` (khóa, ghi một lần) |
+| Quyền | `QUYEN_`, `vaiTro_`, `coImport_`, `cungTo_`, `need_` |
+| Màn hình đầu, báo cáo, import | `manDau_`, `form_`, `baoCao_`, `nhap_` |
 | Nghiệp vụ | `api(token, action, p)` |
 
 | action | Tham số | Quyền | Trả về |
@@ -59,12 +63,14 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 | thoat | | | true, hủy phiên |
 | doiMK | cu, moi | đã đăng nhập | true |
 | form | ngay, moi (true: đọc lại sheet) | giaoviec | viec, lsx |
-| luu | kieu (`lsx`/`viec`), ngay, viec[], lsx[] | giaoviec | luu, trung, thieu (mục không còn trong sheet) |
+| luu | ngay, kieu `lsx` + lsx[] hoặc kieu `viec` + viec[] | giaoviec | luu, trung, thieu (mục không còn trong sheet) |
 | data | view, tu, den | quyền ghi ở `view` | list, tong |
+| nhom | | quyền import | msnv, ten của người được phép import |
+| nhap | kieu, dong [[số dòng, ngày, MSNV, giá trị]], thu (true: chỉ kiểm tra) | quyền import | luu hoặc moi, trung, loi [[số dòng, lý do]] |
 | users | | Admin | danh sách tài khoản |
 | them | msnv, ten | Admin | msnv |
 | capMK | msnv | Admin | temp |
-| sua | msnv, admin, active, quyen[] | Admin | |
+| sua | msnv, vaiTro, to, active, quyen[] | Admin | |
 
 ## 6. Index.html
 | Phần | Hàm |
@@ -75,12 +81,13 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 | Đăng nhập, đổi mật khẩu | `SIDE`, `auth`, `field`, `bind`, `loginView`, `passView` |
 | Khung, menu | `shell`, `open_`, `MENU`, `QUYEN` (menu dùng chung quyền khác tên) |
 | Tải và nhớ dữ liệu trong trang | `NHO`, `VIEC`, `MOI`, `tai`, `taiForm` |
-| Sản xuất | `theolsx` (lưới công việc, lưới LSX, tìm kiếm), `theoviec`, chung: `oViec`, `bamViec`, `luuViec` |
+| Sản xuất | `theolsx` (lưới LSX, tìm kiếm), `theoviec`, chung: `oViec`, `bamViec`, `luuViec` |
+| File mẫu, import Excel | `THU_VIEN`, `thuVien`, `nutExcel`, `bamExcel`, `docTep`, `xemTruoc` |
 | Tổng quan, Dashboard | `range`, `group`, `report` |
 | Phân quyền | `phanquyen` |
 
 ## 7. Sheet (theo thứ tự cột, dòng 1 là tiêu đề)
-- NHAN_SU: STT, MSNV, HO_TEN, PASS, THOIGIAN_TAO, VAI_TRO (`Admin`/`User`), TRANG_THAI (`Đang dùng`/`Khóa`), QUYEN, DOI_MK (1 = phải đổi mật khẩu)
+- NHAN_SU: STT, MSNV, HO_TEN, PASS, THOIGIAN_TAO, VAI_TRO (`Admin`/`Leader`/`User`), TRANG_THAI (`Đang dùng`/`Khóa`), QUYEN, DOI_MK (1 = phải đổi mật khẩu), TO (tên tổ, so không phân biệt hoa thường)
 - CONG_VIEC: B công việc, C tiêu chí
 - KE_HOACH: B ngày, C LSX, D mô tả
 - DATA: STT, NGAY_THANG, MSNV, HO_TEN, CONG_VIEC, LSX, TIEU_CHI
@@ -91,7 +98,7 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 
 ## 8. Quy tắc nghiệp vụ trong mã
 - Không nhập cho ngày tương lai. Ngày quá khứ không giới hạn.
-- Theo LSX: chọn một hoặc nhiều công việc và LSX, mỗi công việc ghi một dòng với từng LSX. Chỉ lưu LSX có trong KE_HOACH đúng ngày đó.
+- Theo LSX: chỉ chọn LSX, mỗi LSX một dòng, CONG_VIEC ghi "Sản xuất" (hằng `SX_`). TIEU_CHI lấy theo dòng "Sản xuất" trong CONG_VIEC nếu có. Chỉ lưu LSX có trong KE_HOACH đúng ngày đó.
 - Theo công việc: chỉ chọn công việc, cột LSX để trống, không cần kế hoạch của ngày. Báo cáo không đếm LSX trống vào số lệnh sản xuất.
 - Hai mục dùng chung quyền `giaoviec`.
 - Kế hoạch và danh mục công việc được nhớ tạm 2 phút ở máy chủ và 2 phút trong trang; báo cáo 1 phút trong trang. Sửa sheet xong bấm Làm mới để thấy ngay. Mã LSX vừa xóa khỏi KE_HOACH có thể còn lưu được trong tối đa 2 phút.
@@ -103,12 +110,13 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 - Sai mật khẩu 5 lần thì MSNV đó bị chặn 10 phút. Thiết bị từng đăng nhập đúng và có bật "Ghi nhớ tài khoản" được đếm riêng, nên không bị chặn do người khác nhập sai.
 - MSNV dạng số bỏ số 0 đầu: `01234567` và `1234567` là một tài khoản.
 - LOG ghi vai trò, trạng thái và quyền trước, sau mỗi lần sửa tài khoản.
-- Tài khoản mới chưa có mật khẩu; Admin phải bấm "Cấp mật khẩu tạm".
+- Tài khoản chưa có mật khẩu (trừ Admin) đăng nhập lần đầu bằng chính MSNV và phải đổi ngay; mật khẩu mới không được trùng MSNV. Quên mật khẩu thì Admin cấp mật khẩu tạm.
+- Import: đọc trang tính đầu tiên của file .xlsx, tối đa 2.000 dòng, bỏ qua dòng trống cột LSX hoặc công việc. Xem trước rồi mới ghi; chỉ dòng hợp lệ được ghi. Mỗi lần import có một dòng LOG.
 
 ## 9. Quy tắc khi sửa
 - Trình phương án và chờ duyệt trước khi sửa mã.
 - Đổi thứ tự cột thì phải sửa Code.gs, gồm cả `setup` và các `getRange` ghi theo số cột. Sao chép Google Sheets trước.
-- Thêm quyền mới, sửa đủ các chỗ: action `sua`; hai danh sách trong `phanquyen` (hiển thị và lưu); nếu là menu thì thêm `MENU`, `shell`, `open_`. Xem lại quyền mặc định trong `setup` và `them`.
+- Thêm quyền mới, sửa đủ các chỗ: hằng `QUYEN_`; hai danh sách trong `phanquyen` (hiển thị và lưu); nếu là menu thì thêm `MENU`, `shell`, `open_`. Xem lại quyền mặc định trong `setup` và `them`.
 - Hàm Code.gs không dành cho trình duyệt phải có tên kết thúc bằng `_`, vì trang /exec gọi được mọi hàm khác khai báo bằng `function`.
 - Dữ liệu đưa vào HTML phải qua `esc`.
 - Sửa Code.gs thì phải triển khai phiên bản mới của Apps Script, giữ nguyên link /exec.
@@ -116,6 +124,8 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 - Sau khi sửa, ghi một dòng vào Nhật ký.
 
 ## 10. Giới hạn đã biết
+- Người biết MSNV của tài khoản chưa có mật khẩu có thể đăng nhập trước chủ tài khoản. Người dùng đã chấp nhận rủi ro này ngày 23/12/2026. LOG ghi "Đăng nhập lần đầu bằng MSNV"; Admin cấp mật khẩu tạm để lấy lại.
+- Thư viện Excel tải từ jsdelivr, dự phòng unpkg, khóa phiên bản và mã `integrity`. Đổi phiên bản thì phải đổi cả mã.
 - Mỗi lượt gọi Apps Script mất khoảng 1,1 đến 1,8 giây dù không đọc sheet (đo 23/12/2026), nên ưu tiên giảm số lượt gọi.
 - Cột ngày của DATA vẫn được đọc hết mỗi lần; cột ngày của KE_HOACH được đọc hết khi bản nhớ tạm hết hạn. Khi DATA rất lớn, nên chuyển dữ liệu cũ sang file khác.
 - Người chưa từng đăng nhập trên thiết bị đó, hoặc tắt "Ghi nhớ tài khoản", vẫn có thể bị chặn 10 phút do người khác nhập sai.
@@ -125,3 +135,4 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 - 22/12/2026: chạy thật trên Cloudflare Workers; thêm worker.js, wrangler.jsonc, thẻ viewport cho điện thoại.
 - 22/12/2026: sửa 9 vấn đề sau rà soát: chặn gọi `find` từ /exec; bảo vệ `capLaiMatKhauAdmin`, `setup`; hủy phiên khi đăng xuất hoặc đổi mật khẩu; đọc sheet ít hơn; Top 10 gộp theo MSNV; MSNV có số 0 đầu; đếm lần sai theo thiết bị quen; LOG ghi chi tiết. Viết lại bản đồ mã.
 - 23/12/2026: tách menu Giao việc thành "Theo LSX" và "Theo công việc" (không gắn LSX); nhớ tạm danh mục, dùng chung dữ liệu báo cáo, lọc công việc trong trang, báo đang tải. Không đổi cột Sheet.
+- 23/12/2026 (đợt 2): Theo LSX bỏ chọn công việc, ghi "Sản xuất"; vai trò Leader, cột TO (hàm `nangCap`); file mẫu và import Excel; đăng nhập lần đầu bằng MSNV; đăng nhập trả luôn màn hình đầu; ghi DATA gom một lần.
