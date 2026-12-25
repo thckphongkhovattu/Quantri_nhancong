@@ -1,0 +1,51 @@
+# Cách cập nhật khi thay đổi mã
+
+| Sửa file | Cloudflare | Apps Script |
+|---|---|---|
+| src/Css.html (kiểu dáng), src/Java.html (chức năng giao diện), src/Index.html (khung) | Tự build khi commit | Cần cập nhật nếu còn dùng link /exec |
+| src/Code.gs | Không liên quan | **Bắt buộc cập nhật** |
+| worker.js, functions/api.js, wrangler.jsonc, ghep.mjs | Tự build khi commit | Không liên quan |
+
+## Lần đầu chuyển sang bản tách file (đợt 12)
+Không cần đổi cài đặt trên Cloudflare, không cần chạy `nangCap`.
+
+**Apps Script**
+1. Mở `Code.gs`, Ctrl+A, dán nội dung mới.
+2. Bấm **+** cạnh Tệp → **HTML**, đặt tên `Css` (không gõ .html). Ctrl+A, dán nội dung Css.html.
+3. Làm tương tự với tên `Java`, dán nội dung Java.html.
+4. Mở `Index`, Ctrl+A, dán nội dung Index.html mới (chỉ 16 dòng).
+5. Ctrl+S, rồi triển khai phiên bản mới như mục B.
+
+**GitHub**
+1. Ở trang chính của repo, bấm **Add file → Upload files**.
+2. Kéo thả cùng lúc: cả thư mục `src`, file `ghep.mjs`, `wrangler.jsonc`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`.
+3. Bấm **Commit changes** một lần. File cùng tên được thay hết, không lo dán chồng.
+
+Nếu dán từng file: `src/Css.html`, `src/Java.html`, `ghep.mjs` trước, rồi `wrangler.jsonc`, `src/Index.html` sau cùng.
+
+## A. Đưa lên GitHub
+1. Mở file trong repo, bấm biểu tượng bút chì. Hoặc dùng **Add file → Upload files** như trên.
+2. **Ctrl+A** rồi dán nội dung mới, bấm **Commit changes** vào `main`.
+3. Cloudflare → **Deployments**: chờ bản mới báo **Ready**. Nếu báo lỗi có tên file và "dán thiếu hoặc dán chồng", dán lại file đó; web vẫn chạy bản cũ trong lúc này.
+4. Tải lại web bằng Ctrl+F5.
+
+## B. Cập nhật Apps Script bằng tay
+1. Dán file đã sửa (`Code.gs`, `Css`, `Java` hoặc `Index`), nhớ Ctrl+A trước khi dán, rồi Ctrl+S.
+2. **Triển khai → Quản lý các tùy chọn triển khai → bút chì → Phiên bản mới → Triển khai.**
+3. Không chọn "Tùy chọn triển khai mới", vì link sẽ đổi và phải sửa lại `GAS_URL`.
+
+## C. Tự động cập nhật Apps Script (làm một lần)
+1. Bật Apps Script API tại https://script.google.com/home/usersettings
+2. Máy cài Node.js, chạy `npm i -g @google/clasp@2.4.2` rồi `clasp login` bằng tài khoản chủ file.
+3. GitHub → Settings → Secrets and variables → Actions, tạo:
+   - `CLASPRC_JSON`: nội dung file `.clasprc.json` trong thư mục người dùng
+   - `SCRIPT_ID`: ID tập lệnh ở Cài đặt dự án
+   - `DEPLOYMENT_ID`: mã triển khai (đoạn giữa `/s/` và `/exec` của link)
+4. Sửa thử một file, xem tab **Actions** báo xanh.
+
+Khi đã bật C, chỉ sửa mã trên GitHub. Sửa trực tiếp trong Apps Script sẽ bị ghi đè.
+
+## Nếu bản mới bị lỗi
+- Cloudflare: **Deployments** → chọn bản trước → **Rollback**. Sau đó sửa mã trên GitHub, nếu không lần build sau lại lỗi.
+- Apps Script: sửa triển khai, chọn lại phiên bản cũ.
+- Trước khi đổi cấu trúc sheet, tạo một bản sao Google Sheets.
