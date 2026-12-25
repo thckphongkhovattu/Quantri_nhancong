@@ -421,7 +421,8 @@ function xemTruoc(kieu,ten,dong,r){
 const NHAP={ngay:'',lsx:new Map(),viec:new Map(),cu:null,het:false}; // cu: phần chọn LSX của ngày vừa rời, để quay lại không mất; het: đang hiện cả mục đã kết thúc
 const quenNhap=()=>{NHAP.ngay='';NHAP.lsx.clear();NHAP.viec.clear();NHAP.cu=null;NHAP.het=TOI.het=G.het=false;LAN={};
   Object.assign(TOI,{ngay:'',the:'toi'});Object.assign(G,{ngay:'',nguoi:'',tt:'',loai:'',tim:'',trang:1});Object.assign(D,{to:'',loai:'',bang:'to'});Object.assign(K,{tu:'',den:'',the:'lsx',tim:'',trang:1});Object.assign(NS,{tim:'',to:'',trang:1});}; // bộ lọc của người trước không áp cho người đăng nhập sau
-const CHU={lsx:{ten:'LSX',tieuDe:'Lệnh sản xuất',tim:'Tìm LSX. Có thể dán nhiều mã, mỗi mã một dòng hoặc cách nhau dấu phẩy',trong:'Ngày này chưa có LSX. Chọn ngày khác hoặc bổ sung ở sheet KE_HOACH.'},
+const coLSX=()=>U.toanQuyen||!U.to?'Ngày này chưa có LSX.':`Ngày này ${esc(tenTo(U.to))} chưa có LSX.`; // kế hoạch chỉ hiện của tổ mình
+const CHU={lsx:{ten:'LSX',tieuDe:'Lệnh sản xuất',tim:'Tìm LSX. Có thể dán nhiều mã, mỗi mã một dòng hoặc cách nhau dấu phẩy',get trong(){return coLSX()+' Chọn ngày khác hoặc bổ sung ở sheet KE_HOACH.';}},
   viec:{ten:'công việc',tieuDe:'Công việc (không gắn LSX)',tim:'Tìm công việc',trong:'Chưa có công việc. Bổ sung ở sheet CONG_VIEC.'}};
 
 /** Theo LSX: mỗi LSX đã chọn ghi một dòng, máy chủ điền công việc "Sản xuất". */
@@ -771,7 +772,7 @@ function hopGiao(r,ngay,xong){
   const d=moHop('Giao việc ngày '+vn(ngay),`<div class="luoi4"><label class="o" for="gl">Loại giờ<select id="gl">${LOAI.map((t,i)=>`<option value="${i}">${t}</option>`).join('')}</select></label>${oGio('gb1','Dự kiến bắt đầu',GOIY[0][0])}${oGio('gb2','Dự kiến kết thúc',GOIY[0][1])}<label class="o" for="gc">Ghi chú<input id="gc" maxlength="200"></label></div>
   <div class="hai"><fieldset><legend>Người làm</legend><input type="search" data-loc="nv" aria-label="Tìm người" placeholder="Tìm tên, MSNV, tổ" style="width:100%"><div class="ds" data-ds="nv">${r.nv.map(x=>dong('nv',x.msnv,x.ten,`${x.msnv}${x.to?', '+tenTo(x.to):''}`)).join('')||'<p class="trong">Chưa có người trong tổ.</p>'}</div>${nutChon('nv','người')}</fieldset>
   <fieldset><legend>Việc</legend><div class="bar"><div class="seg" role="group" aria-label="Loại việc"><button type="button" data-kieu="lsx" aria-pressed="true">LSX (${lsx.length})</button><button type="button" data-kieu="viec" aria-pressed="false">Công việc (${r.viec.length})</button></div><input type="search" data-loc="muc" aria-label="Tìm việc" placeholder="Tìm mã, tên việc" style="flex:1;min-width:0"></div>
-  <div class="ds" data-ds="lsx">${lsx.map(x=>dong('lsx',x.lsx,x.lsx,[soLan(x.lsx)&&`Đã giao ${soLan(x.lsx)} lần`,x.moTa,x.to&&tenTo(x.to),x.loai.map(i=>LOAI[i]).join(', ')].filter(Boolean).join(' · '))).join('')||'<p class="trong">Ngày này chưa có LSX trong KE_HOACH. Có thể giao theo công việc.</p>'}</div><div class="ds" data-ds="viec" hidden>${r.viec.map(x=>dong('viec',x.ten,x.ten,x.tieuChi)).join('')}</div>${nutChon('muc','việc')}</fieldset></div>
+  <div class="ds" data-ds="lsx">${lsx.map(x=>dong('lsx',x.lsx,x.lsx,[soLan(x.lsx)&&`Đã giao ${soLan(x.lsx)} lần`,x.moTa,x.to&&tenTo(x.to),x.loai.map(i=>LOAI[i]).join(', ')].filter(Boolean).join(' · '))).join('')||'<p class="trong">${coLSX()} Có thể giao theo công việc.</p>'}</div><div class="ds" data-ds="viec" hidden>${r.viec.map(x=>dong('viec',x.ten,x.ten,x.tieuChi)).join('')}</div>${nutChon('muc','việc')}</fieldset></div>
   <p class="loi" role="alert"></p><div class="bar"><span id="gtong" class="phu" role="status" style="flex:1"></span><button type="button" data-huy>Đóng</button><button class="p" type="button" id="gluu" disabled>Giao việc</button></div>`);
   const q=s=>d.querySelector(s),co=n=>[...d.querySelectorAll(`[data-${n}]:checked`)].map(i=>i.dataset[n]);let kieu='lsx',tay=false;
   const tinh=()=>{const a=co('nv').length,b=co('lsx').length+co('viec').length;q('#gtong').textContent=a||b?`${a} người × ${b} việc = ${a*b} dòng giao`:'Chọn người và việc';q('#gluu').disabled=!a||!b;q('[data-bo=nv]').disabled=!a;q('[data-bo=muc]').disabled=!b;};
@@ -1054,6 +1055,7 @@ async function kehoach(giu){
     if(!ds.length){$('#kb').innerHTML=`<p class="trong">${t?'Không có dòng khớp.':lsx()?'Khoảng ngày này chưa có LSX. Bấm Thêm LSX hoặc Import Excel.':'Chưa có công việc. Bấm Thêm công việc hoặc Import Excel.'}</p>`;return;}
     lsx()?bangDG($('#kb'),'<tr><th class="c1">LSX</th><th>Ngày</th><th>Chi tiết công việc</th><th>Tổ</th><th>Loại giờ dự kiến</th><th class="so">Việc đã giao</th><th class="cz">Thao tác</th></tr>',ds,x=>`<tr><th class="c1" scope="row">${esc(x.lsx)} ${nhanSo(x.lsx)}</th><td>${vn(x.d)}</td><td class="chu">${esc(x.moTa)||'<span class="phu">–</span>'}</td><td>${esc(x.to)||'<span class="phu">–</span>'}</td><td>${x.loai.length?chuGiai(x.loai.map(i=>[LOAI[i],MAU[i]])):'<span class="phu">–</span>'}</td><td class="so">${x.giao||'–'}</td>${nut(x,ds.indexOf(x))}</tr>`,'lệnh sản xuất',920)
       :bangDG($('#kb'),'<tr><th class="c1">Công việc</th><th>Chi tiết, tiêu chí</th><th class="cz">Thao tác</th></tr>',ds,x=>`<tr><th class="c1" scope="row">${esc(x.ten)}</th><td class="chu">${esc(x.tieuChi)||'<span class="phu">–</span>'}</td>${nut(x,ds.indexOf(x))}</tr>`,'công việc',560);};
+  const toKhac=ds=>!U.toanQuyen&&ds.some(x=>x.to&&chuanTo(x.to)!==chuanTo(U.to))?' LSX của tổ khác chỉ tổ đó thấy, nên không hiện ở danh sách này.':'';
   const xong=()=>{NHO.clear();if(view==='kehoach')kehoach(true);}; // danh mục ở Giao việc, Theo LSX cũng đọc lại
   const oLSX=x=>oChu('k1','Ngày',x.d||(q.tu>U.homNay?q.tu:U.homNay),'type="date"')+oChu('k2','LSX',x.lsx||'','maxlength="100" placeholder="Ví dụ: BUS.1037/11"')+`<label class="o" for="k3" style="margin-top:10px">Chi tiết công việc<textarea id="k3" rows="2" maxlength="300">${esc(x.moTa||'')}</textarea></label>
     <label class="o" for="k4" style="margin-top:10px">Tổ<select id="k4"><option value="">Chưa phân tổ</option>${[...new Set([...r.cacTo,x.to].filter(Boolean))].map(t=>`<option ${chuanTo(t)===chuanTo(x.to??U.to)?'selected':''}>${esc(t)}</option>`).join('')}</select></label><div class="ho" role="group" aria-label="Loại giờ dự kiến">${LOAI.map((t,i)=>`<label><input type="checkbox" data-lk="${i}" ${(x.loai||[]).includes(i)?'checked':''}>${t}</label>`).join('')}</div>`;
@@ -1061,7 +1063,7 @@ async function kehoach(giu){
   const oCV=x=>oChu('k1','Tên công việc',x.ten||'','maxlength="100"')+`<label class="o" for="k2" style="margin-top:10px">Chi tiết, tiêu chí<textarea id="k2" rows="2" maxlength="300">${esc(x.tieuChi||'')}</textarea></label>`,docCV=d=>{const v={ten:giaTri(d,'k1'),tieuChi:giaTri(d,'k2')};if(!v.ten)throw new Error('Nhập tên công việc.');return v;};
   $('#kthem').onclick=async()=>{const L=lsx(),k=await hopGui(L?'Thêm lệnh sản xuất':'Thêm công việc',L?oLSX({}):oCV({}),L?'Thêm LSX':'Thêm công việc',async d=>{const v=L?docLSX(d):docCV(d),m=await api('kehoachthem',{[L?'lsx':'viec']:[{so:1,...v}]});
       if(m.loi.length)throw new Error(m.loi[0][1]+'.');if(m.trung)throw new Error(L?'Ngày này đã có LSX đó cho tổ đó.':'Danh mục đã có công việc này.');return v;});
-    if(!k)return;bao(`Đã thêm ${k.lsx||k.ten}.`+(L&&(k.ngay<q.tu||k.ngay>q.den)?` LSX của ngày ${vn(k.ngay)}, đổi khoảng ngày để xem.`:''));xong();};
+    if(!k)return;bao(`Đã thêm ${k.lsx||k.ten}.`+(L&&(k.ngay<q.tu||k.ngay>q.den)?` LSX của ngày ${vn(k.ngay)}, đổi khoảng ngày để xem.`:'')+(L?toKhac([k]):''));xong();};
   const cuCua=x=>lsx()?{d:x.d,lsx:x.lsx,moTa:x.moTa,to:x.to,loai:x.loai}:{ten:x.ten,tieuChi:x.tieuChi};
   /** Gửi sửa hoặc xóa. LSX đang có việc được giao thì hỏi thêm một lần. Trả null nếu người dùng dừng. */
   const guiSua=async(x,p)=>{const g={kieu:K.the,dong:x.dong,cu:cuCua(x),...p},k=await api('kehoachsua',g);if(!k.dung)return k;
@@ -1085,7 +1087,7 @@ async function kehoach(giu){
     demDong([...p.lsx,...p.viec],'File chưa có dòng nào ở trang tính KE_HOACH hoặc CONG_VIEC. Hãy dùng đúng file mẫu của màn hình này.');
     const k=await api('kehoachthem',{...p,thu:true}),n=k.lsx+k.viec;if(view!=='kehoach')return;
     xemFile({ten:f.name,chu:`Sẽ thêm ${k.lsx} LSX và ${k.viec} công việc. ${k.trung} dòng đã có, bỏ qua. ${k.loi.length} dòng lỗi.`,loi:k.loi,nut:n&&`Thêm ${n} dòng`,ghi:async()=>{const m=await api('kehoachthem',{...p,tep:true});
-      const khac=p.lsx.map(x=>x.ngay).filter(d=>d<q.tu||d>q.den);bao(`Đã thêm ${m.lsx} LSX và ${m.viec} công việc từ file ${f.name}.`+(khac.length?` Có LSX ngày ${[...new Set(khac)].slice(0,3).map(vn).join(', ')}, đổi khoảng ngày để xem.`:''));xong();}});});};
+      const khac=p.lsx.map(x=>x.ngay).filter(d=>d<q.tu||d>q.den);bao(`Đã thêm ${m.lsx} LSX và ${m.viec} công việc từ file ${f.name}.`+(khac.length?` Có LSX ngày ${[...new Set(khac)].slice(0,3).map(vn).join(', ')}, đổi khoảng ngày để xem.`:'')+toKhac(p.lsx));xong();}});});};
   ve();
 }
 async function phanquyen(sel,co){
