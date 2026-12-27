@@ -10,7 +10,7 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 | Vai trò | Được làm |
 |---|---|
 | User | Có sẵn: Việc của tôi, Tổng quan. Cấp thêm: Dashboard, Theo LSX, Theo công việc, Kế hoạch. Xem được việc và dữ liệu của cả tổ mình, chỉ sửa việc của mình. Chưa có tổ thì chỉ thấy mình |
-| Leader | Như User, có sẵn thêm: Dashboard; giao, sửa, xóa việc, bấm giờ giúp, duyệt hủy cho người cùng tổ (cần đã gán tổ); import (giao việc, kết thúc việc) cần thêm quyền `import`; thêm nhân sự vào tổ mình cần quyền `nhansu`; Kế hoạch cần quyền `kehoach`. Không sửa, xóa việc giao đã hoàn thành; việc tự ghi thì được |
+| Leader | Như User, có sẵn thêm: Dashboard; giao, sửa, xóa việc, bấm giờ giúp, duyệt hủy cho người cùng tổ (cần đã gán tổ); thêm từng công việc vào danh mục chung ở Theo công việc (cần đã gán tổ, và quyền `theoviec` để thấy menu); import (giao việc, kết thúc việc) cần thêm quyền `import`; thêm nhân sự vào tổ mình cần quyền `nhansu`; Kế hoạch cần quyền `kehoach`. Không sửa, xóa việc giao đã hoàn thành; việc tự ghi thì được |
 | User có `xemtatca` | Xem dữ liệu mọi người trong các menu được cấp |
 | Quản lý | Toàn quyền như Admin, trừ: không đổi tài khoản Admin, không cấp vai trò Admin. Phải có mật khẩu do Admin cấp, không đăng nhập lần đầu bằng MSNV |
 | Admin | Mọi menu, xem mọi người, quản lý tài khoản. Không tự sửa tài khoản mình ở Phân quyền |
@@ -31,6 +31,7 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 | src/Css.html | Toàn bộ kiểu dáng, nằm trong một thẻ `<style>` |
 | src/Java.html | Toàn bộ mã giao diện (JavaScript), nằm trong một thẻ `<script>`. Đuôi là .html vì Apps Script chỉ nhận .gs và .html |
 | ghep.mjs | Cloudflare chạy trước mỗi lần triển khai: ghép ba file trên thành `public/index.html`; dán thiếu hoặc dán chồng Index, Css, Java thì dừng và báo tên file. Không kiểm tra Code.gs |
+| anh/ | Ảnh dùng chung: icon cài ứng dụng (`icon-…png`, `icon-day-512.png` cho Android cắt tròn, `icon-iphone-180.png`), icon tab trình duyệt (`tab-…png`), nền đăng nhập, `manifest.webmanifest` (tên, icon, màu khi cài). `ghep.mjs` chép vào `public/anh/`, thiếu file thì dừng và báo tên |
 | src/appsscript.json | Cấu hình web app: múi giờ, V8, quyền chạy và truy cập |
 | worker.js | Nhận `POST /api`, còn lại trả file giao diện |
 | functions/api.js | Được worker.js gọi; chuyển tiếp yêu cầu sang `GAS_URL` |
@@ -59,7 +60,7 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 | Phân quyền | `dsTaiKhoan_`, `timTK_`, `capMK_`, `suaTK_` |
 | Sửa tay trên Sheet | `onEdit` (Google tự gọi), `onOpen` (menu Giao việc), `dongBoLai` (tính lại cả sheet), `dongBo_` (bổ sung ID, tên, tổ, số phút, trạng thái cho các dòng), `chuan_` (đưa dòng vừa đọc về đúng dạng, chỉ trong bộ nhớ), `tienDo_`, `tron_`, `khop_`, `donDaXoa` (menu Dọn các dòng Đã xóa: xóa hẳn dòng cũ còn trạng thái đó, có hỏi lại), `ban_`, `tangBan_` (số bản dữ liệu, để trang đang mở biết mà tải lại) |
 | Nhân sự | `coNhanSu_`, `cacTo_`, `nhanSu_`, `themNV_`, `dongTrong_`, `tenMoi_` (tên hiển thị theo NHAN_SU) |
-| Kế hoạch | `thayKH_` (ai thấy LSX của tổ nào; mọi chỗ trả hoặc nhận LSX phải qua hàm này), `coKeHoach_`, `dsKeHoach_`, `kiemLSX_`, `themKeHoach_` (thêm tay và import), `suaKeHoach_` (sửa, xóa), `danhSTT_`, `demGiao_` |
+| Kế hoạch | `thayKH_` (ai thấy LSX của tổ nào; mọi chỗ trả hoặc nhận LSX phải qua hàm này), `coKeHoach_`, `coThemViec_` (ai được thêm từng công việc), `dsKeHoach_`, `kiemLSX_`, `themKeHoach_` (thêm tay và import), `suaKeHoach_` (sửa, xóa), `danhSTT_`, `demGiao_` |
 | Đọc KE_HOACH, GIAO_VIEC theo khoảng ngày | `docNgay_(ten, cot, tu, den)`, mỗi dòng có thêm `r.dong` là số dòng trong sheet; `docCacNgay_` (vài ngày rời nhau), `docLai_` (đọc lại khi có người xóa dòng giữa hai lần đọc) |
 | Xóa dòng | `xoaDong_(s, dong)`: xóa hẳn các dòng, gọi trong `khoa_`; mọi chỗ xóa dòng phải qua hàm này |
 | Giao việc | `sheetGV_`, `khoa_`, `timGiao_` (tìm theo ID), `docTheoID_` (đọc nhiều dòng theo ID), `gon_`, `dsGiao_`, `kiemGiao_` (kiểm tra chung cho giao, import, sửa), `giao_`, `suaDuoc_`, `suaGiao_`, `xoaGiao_`, `ketThuc_` (import kết thúc và báo hủy), `danhDau_` (đọc ô đánh dấu x), `luotGiao_` (khóa của một lần giao), `lanGiao_` (các lần giao của từng LSX, tính từ LUC_GIAO), `ghiGiao_`, `duyetHuy_`, `choHuy_` (ngày khác có yêu cầu hủy) |
@@ -95,7 +96,7 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 | nhansu | | `nhansu` | cacTo, nv [{msnv, ten, to, vaiTro, active, coMK}] |
 | themnv | msnv, ten, to (chỉ Admin, Quản lý) | `nhansu` | msnv, ten, to, chuyen (true: người đã có, vừa đưa vào tổ) |
 | kehoach | tu, den (tối đa 92 ngày) | `kehoach` | lsx [{dong, d, lsx, moTa, to, loai, giao}], viec, cacTo |
-| kehoachthem | lsx [{so, ngay, lsx, moTa, to, loai}], viec [{so, ten, tieuChi}], thu, tep | `kehoach` | lsx, viec (số dòng thêm), trung, loi |
+| kehoachthem | lsx [{so, ngay, lsx, moTa, to, loai}], viec [{so, ten, tieuChi}], thu, tep | `kehoach`; chỉ gửi một công việc, không `tep` thì quyền giao việc cũng được | lsx, viec (số dòng thêm), trung, loi |
 | kehoachsua | kieu, dong, cu (nội dung đang thấy), moi hoặc xoa, chac | `kehoach` | xong, doi; hoặc dung (số việc đang dùng mã, chờ xác nhận) |
 | capMK | msnv | Admin, Quản lý | temp |
 | sua | msnv, vaiTro, to, active, quyen[] | Admin, Quản lý | |
@@ -110,7 +111,7 @@ Tên hàm dưới đây nằm trong Java.html, chia khối theo màn hình, mỗ
 | Biến chung | `T` token, `U` người dùng, `view` menu đang mở, `F` bộ lọc báo cáo |
 | Tiện ích | `$`, `esc`, `vn`, `tenViec` (LSX hoặc công việc), `maViec`, `baoLoi` (báo các việc không làm được), `luaChon` (các lựa chọn của ô chọn), `nutNhanh` (nút chọn nhanh khoảng ngày), `chuO`, `demDong`, `store` (nhớ MSNV), `tb` (mã thiết bị quen), `COL` (màu biểu đồ) |
 | Gọi máy chủ | `run`, `api` |
-| Đăng nhập, đổi mật khẩu | `SIDE`, `auth`, `field`, `bind`, `loginView`, `passView` |
+| Đăng nhập, đổi mật khẩu | `LOGO` (logo THACO dạng nét vẽ, dùng ở đăng nhập, menu, thanh đầu điện thoại), `SIDE`, `auth`, `field`, `bind`, `loginView`, `passView` |
 | Khung điện thoại (đến 700 px) | `khungDT` (thanh menu đáy: bốn mục theo vai trò và Thêm), `bamDT`; CSS trong khối "Điện thoại" ở cuối Css.html |
 | Khung, menu | `shell`, `open_`, `nhanU`, `lamMoi` (Làm mới: tải lại dữ liệu và quyền), `MENU`, `QUYEN` (menu dùng chung quyền khác tên) |
 | Lần giao | `LAN` (bảng dùng chung mọi màn hình, `api` tự cập nhật từ `lan`), `lanCua`, `nhanLan` (Lần 2/3 của một việc), `nhanSo` (Đã giao 3 lần của một LSX) |
@@ -129,7 +130,11 @@ Tên hàm dưới đây nằm trong Java.html, chia khối theo màn hình, mỗ
 | Việc của tôi | `cuatoi`: `gui` từng việc, hiện ngay khi bấm, lỗi thì trả lại như cũ; `hangLoat` cả nhóm trong một lượt gọi; `veTo` thẻ Tổ của tôi. Ngày và thẻ đang xem ở `TOI` |
 | Kết thúc việc | `hopKT` (hỏi tiến độ, ghi chú), `oKT`, `docKT`, `thieu` (đã kết thúc mà dưới 100%), `pilV` |
 | Tự cập nhật | `tuCapNhat` (mỗi phút hỏi `ban`; chỉ khi trang đang mở và có thao tác trong 10 phút), `dangDo` (đang nhập dở thì chờ), `MAN` (hàm vẽ từng menu) |
+| Danh mục công việc | `coThemViec` (ai thấy nút Thêm công việc), `hopThemViec` (hộp thêm, dùng chung cho Kế hoạch và Theo công việc), `oCV`, `docCV` |
 | Kế hoạch, Nhân sự tổ | `kehoach`, `nhansu`, `hopNhanSu`, `moQuyen`, `hopGui` (hộp gửi máy chủ, lỗi hiện trong hộp); bộ lọc ở `K`, `NS` |
+| Màu, phông chữ | Bảng màu ở `:root` đầu Css.html, theo mẫu THACO Support: `--xanh` thanh đầu, `--nhan` mục đang chọn, `--luc` nút chính, `--vang` chờ xử lý. Màu trạng thái ở `TT`, loại giờ ở `MAU`, chỉ số ở `o6`, `COL`, màn hình đăng nhập ở `SIDE` (Java.html). Phông Inter, khai báo ở Index.html |
+| Biểu tượng | `IC` (nét vẽ, bộ Lucide), `ic(tên)` để chèn, `ICM` (biểu tượng của từng menu). Không dùng emoji |
+| Khung máy tính (trên 700 px) | Thanh đầu xanh, menu trái nền trắng, thu gọn được; `chuDau` (chữ trong vòng tròn tên). CSS ngay sau `main` ở đầu Css.html |
 | Màn hình rộng | CSS nằm trong `@media(min-width:1024px)`; bộ lọc một hàng từ 1200 px |
 | Phân quyền | `phanquyen` |
 
@@ -176,6 +181,7 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 ### Kế hoạch, nhân sự
 - Kế hoạch của tổ nào chỉ tổ đó thấy (cột TO của KE_HOACH so với tổ của tài khoản), ở Theo LSX, Kế hoạch, Giao việc và file mẫu; máy chủ cũng chặn giao, tự ghi, import, sửa, xóa LSX của tổ khác. Admin, Quản lý thấy tất cả; quyền `xemtatca` chỉ áp dụng cho báo cáo. Dòng trống cột TO là chưa phân tổ, tổ nào cũng thấy. Người dùng yêu cầu ngày 25/12/2026.
 - Người có quyền `kehoach` vẫn thêm, import được LSX cho tổ khác, nhưng không thấy các dòng đó sau khi thêm. Việc đã giao từ trước với LSX của tổ khác giữ nguyên.
+- Leader đã gán tổ thêm được từng công việc vào CONG_VIEC bằng nút Thêm công việc ở Theo công việc, không cần quyền `kehoach` (người dùng yêu cầu 26/12/2026). Danh mục dùng chung mọi tổ. Sửa, xóa, import công việc và mọi thao tác với LSX vẫn cần `kehoach`.
 - Số lần giao và cột Việc đã giao đếm chung mọi tổ có cùng mã LSX.
 - LSX trùng ngày, mã, tổ, hoặc công việc trùng tên (không tính dấu, hoa thường) thì bỏ qua khi thêm, import. LSX đang có việc được giao thì không đổi ngày được; đổi mã hoặc xóa phải xác nhận.
 - Xóa việc ở Giao việc là xóa hẳn dòng trong GIAO_VIEC (người dùng yêu cầu 25/12/2026); LOG ghi số việc và tối đa 20 việc đầu gồm ID, MSNV, nội dung. Việc Đã hủy vẫn giữ dòng. Số dòng thay đổi sau khi xóa nên khi ghi luôn tìm theo ID trong `khoa_`, không tin số dòng trang gửi lên.
@@ -244,3 +250,6 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 - 25/12/2026 (đợt 10): xóa việc thì xóa hẳn dòng ở GIAO_VIEC, vẫn ghi LOG; menu Dọn các dòng Đã xóa cho dòng cũ; đọc lại khi có người xóa dòng cùng lúc. Chỉ đổi Code.gs. Không đổi cột Sheet, không cần chạy `nangCap`.
 - 25/12/2026 (đợt 11): Việc của tôi có bộ lọc và sáu chỉ số như Giao việc; lọc theo cột ở các bảng; ô lọc Tổ ở Giao việc; import kết thúc nhận báo hủy kèm nguyên nhân; cột Số giờ đổi thành Thời lượng, hiện đúng số phút đã ghi (trước đó hiện số đã chia cho các việc trùng giờ nên ra 0,0). Không đổi cột Sheet, không cần chạy `nangCap`.
 - 25/12/2026 (đợt 12): tách giao diện thành Index, Css, Java; thêm `ghep.mjs`; bỏ mã thừa, gom chỗ lặp, thay chuỗi điều kiện trong `api` bằng bảng `VIEC_`; bỏ action `gio`, `them` chỉ dành cho trang bản rất cũ. Chức năng, giao diện, quyền, dữ liệu không đổi. Không đổi cột Sheet, không cần chạy `nangCap`.
+- 25/12/2026 (đợt 13): đổi giao diện theo mẫu THACO Support: thanh đầu xanh, menu trái nền trắng, biểu tượng nét thay emoji, thẻ bo góc, nút chính xanh lục, phông Inter; gom màu về biến ở `:root`. Menu trái trên máy tính, menu đáy trên điện thoại giữ nguyên. Chỉ đổi Css, Java, Index; chức năng, quyền, dữ liệu không đổi. Không cần chạy `nangCap`.
+- 26/12/2026 (đợt 14): Leader thêm công việc mới vào danh mục ngay ở Theo công việc. Đổi Code.gs và Java.html. Không đổi cột Sheet, không cần chạy `nangCap`.
+- 27/12/2026 (đợt 15): tên app thành Quản trị nhân công (tab, tên khi cài); nền đăng nhập và logo THACO theo hình người dùng gửi; thư mục `anh/` với icon và khai báo cài đặt. Link /exec lấy nền và icon tab từ địa chỉ workers.dev, đổi địa chỉ web thì sửa ở Css.html (`.auth`) và Code.gs (`doGet`). Đổi Code.gs, Css, Java, Index, `ghep.mjs`. Dữ liệu, quyền không đổi, không cần chạy `nangCap`.

@@ -369,8 +369,13 @@ const MENU = {
 };
 const QUYEN = { cuatoi: 'giaoviec' }; // menu dùng quyền khác tên
 
+/** Logo THACO dạng nét vẽ, màu lấy theo chữ xung quanh */
+const LOGO =
+  '<svg class="thaco" viewBox="27 25 1741 291" role="img" aria-label="THACO"><path fill="currentColor" fill-rule="evenodd" d="M27 25H353V98H227V316H152V98H27ZM375 25H448V133H609V25H684V316H609V207H448V316H375ZM866 25H942L1103 316H838L878 244H977L904 115L790 316H705ZM1417 128H1341C1341 104 1334 92 1310 92H1194Q1166 92 1166 120V222Q1166 250 1194 250H1310C1334 250 1341 238 1341 214H1417C1417 280 1385 316 1328 316H1182C1122 316 1092 280 1092 215V126C1092 61 1122 25 1182 25H1328C1385 25 1417 61 1417 128ZM1531 25H1678C1738 25 1768 61 1768 126V215C1768 280 1738 316 1678 316H1531C1471 316 1441 280 1441 215V126C1441 61 1471 25 1531 25ZM1542 92Q1514 92 1514 120V222Q1514 250 1542 250H1666Q1694 250 1694 222V120Q1694 92 1666 92Z"/></svg>';
 const SIDE =
-  '<div class="side"><svg viewBox="0 0 430 440" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#0a6cc9"/><stop offset=".5" stop-color="#03529d"/><stop offset="1" stop-color="#023f7a"/></linearGradient><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5ab2fb"/><stop offset="1" stop-color="#d6ecfd"/></linearGradient></defs><path fill="url(#w)" d="M0 0H430H528C430 65 400 100 410 200C440 290 390 360 336 440H0Z" transform="scale(.815 1)"/><path fill="url(#g)" d="M0 0H470C400 50 368 120 377 200C385 250 400 250 380 310C360 360 320 410 290 440H0Z"/><path fill="#fff" opacity=".07" d="M0 145L285 0H360L0 235ZM0 365L265 210H360L20 440Z"/></svg><div><div class="brand">THACO</div><hr>Quản trị nhân công<b>Phòng cung ứng vật tư</b></div></div>';
+  '<div class="side"><svg viewBox="0 0 430 440" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#0a6cc9"/><stop offset=".5" stop-color="#03529d"/><stop offset="1" stop-color="#023f7a"/></linearGradient><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5ab2fb"/><stop offset="1" stop-color="#d6ecfd"/></linearGradient></defs><path fill="url(#w)" d="M0 0H430H528C430 65 400 100 410 200C440 290 390 360 336 440H0Z" transform="scale(.815 1)"/><path fill="url(#g)" d="M0 0H470C400 50 368 120 377 200C385 250 400 250 380 310C360 360 320 410 290 440H0Z"/><path fill="#fff" opacity=".07" d="M0 145L285 0H360L0 235ZM0 365L265 210H360L20 440Z"/></svg><div><div class="brand">' +
+  LOGO +
+  '</div><hr>Quản trị nhân công<b>Phòng cung ứng vật tư</b></div></div>';
 const auth = body => ($('#root').innerHTML = `<div class="auth"><div class="card">${SIDE}<form class="form">${body}</form></div></div>`);
 const field = (id, label, ph, pass) =>
   `<label class="f" for="${id}">${label}</label><div class="in"><input id="${id}" type="${pass ? 'password' : 'text'}" placeholder="${ph}" required>${pass ? `<button type="button" class="eye" data-for="${id}" aria-label="Hiện mật khẩu">${ic('mat')}</button>` : ''}</div>`;
@@ -573,7 +578,7 @@ function shell(giu) {
     has(k) ? `<a data-k="${k}" role="button" tabindex="0" title="${MENU[k]}">${ic(ICM[k])}<span>${MENU[k]}</span></a>` : '';
   const nhom = (ten, ds) => (ds.some(has) ? `<h3><span>${ten}</span></h3>${ds.map(link).join('')}` : ''); // nhóm không có mục nào thì ẩn
   $('#root').innerHTML =
-    `<div id="app"><nav><div class="logo">THACO<small>Quản trị nhân công</small></div>${nhom('Tổng hợp', ['dashboard', 'tongquan'])}${nhom('Sản xuất', ['kehoach', 'giao', 'cuatoi', 'theolsx', 'theoviec'])}${nhom('Hệ thống', ['nhansu', 'phanquyen'])}<div class="end"><a id="mini" role="button" tabindex="0" title="Thu gọn menu">${ic('thu')}<span>Thu gọn menu</span></a><a id="out" role="button" tabindex="0" title="Đăng xuất">${ic('ra')}<span>Đăng xuất</span></a></div></nav><main><header><h1><span class="hieu">THACO</span><span id="tieude"></span></h1><div class="bar"><button id="re" aria-label="Làm mới" title="Làm mới">${ic('moi')}<span class="rong">Làm mới</span></button><button id="pw" aria-label="Đổi mật khẩu" title="Đổi mật khẩu">${ic('khoa')}<span class="rong">Đổi mật khẩu</span></button><div class="toi"><div><b>${esc(U.ten)}</b><span>${U.vaiTro}${U.to ? ', ' + esc(tenTo(U.to)) : ''}</span></div><i aria-hidden="true">${esc(chuDau(U.ten))}</i></div></div></header><section></section></main>${khungDT(has, quanTo)}</div>`;
+    `<div id="app"><nav><div class="logo">${LOGO}<small>Quản trị nhân công</small></div>${nhom('Tổng hợp', ['dashboard', 'tongquan'])}${nhom('Sản xuất', ['kehoach', 'giao', 'cuatoi', 'theolsx', 'theoviec'])}${nhom('Hệ thống', ['nhansu', 'phanquyen'])}<div class="end"><a id="mini" role="button" tabindex="0" title="Thu gọn menu">${ic('thu')}<span>Thu gọn menu</span></a><a id="out" role="button" tabindex="0" title="Đăng xuất">${ic('ra')}<span>Đăng xuất</span></a></div></nav><main><header><h1><span class="hieu">${LOGO}</span><span id="tieude"></span></h1><div class="bar"><button id="re" aria-label="Làm mới" title="Làm mới">${ic('moi')}<span class="rong">Làm mới</span></button><button id="pw" aria-label="Đổi mật khẩu" title="Đổi mật khẩu">${ic('khoa')}<span class="rong">Đổi mật khẩu</span></button><div class="toi"><div><b>${esc(U.ten)}</b><span>${U.vaiTro}${U.to ? ', ' + esc(tenTo(U.to)) : ''}</span></div><i aria-hidden="true">${esc(chuDau(U.ten))}</i></div></div></header><section></section></main>${khungDT(has, quanTo)}</div>`;
   document.querySelectorAll('[data-k]').forEach(a => (a.onclick = () => open_(a.dataset.k)));
   bamDT();
   $('#mini').onclick = () => $('#app').classList.toggle('mini');
@@ -910,7 +915,9 @@ const CHU = {
     ten: 'công việc',
     tieuDe: 'Công việc (không gắn LSX)',
     tim: 'Tìm công việc',
-    trong: 'Chưa có công việc. Bổ sung ở sheet CONG_VIEC.'
+    get trong() {
+      return 'Chưa có công việc. ' + (coThemViec() ? 'Bấm Thêm công việc.' : 'Nhờ tổ trưởng thêm.');
+    }
   }
 };
 
@@ -977,7 +984,7 @@ function manNhap(kieu, ngay, all, xong = []) {
   $('section').innerHTML =
     `<div class="box bar"><label for="d" style="margin:0">Ngày</label><input type="date" id="d" value="${ngay}" max="${U.homNay}">${nutExcel()}</div><div id="xem"></div>
   <div class="box"><h4>${c.tieuDe}</h4><p class="phu" style="margin:0 0 8px">Chỉ ghi việc ngoài việc được giao. Việc đã giao thì ghi giờ ở Việc của tôi.</p><textarea id="find" rows="${kieu === 'lsx' ? 2 : 1}" aria-label="Tìm ${c.ten}" placeholder="${c.tim}"></textarea>
-  <div class="bar"><button id="all">Chọn tất cả kết quả</button><button id="none">Bỏ chọn kết quả</button><span id="info" class="phu" role="status" style="flex:1 1 150px"></span><span id="ax"></span></div>
+  <div class="bar"><button id="all">Chọn tất cả kết quả</button><button id="none">Bỏ chọn kết quả</button>${kieu === 'viec' && coThemViec() ? '<button id="themcv">+ Thêm công việc</button>' : ''}<span id="info" class="phu" role="status" style="flex:1 1 150px"></span><span id="ax"></span></div>
   <p id="miss" class="canh" role="status"></p><div id="lcn" style="display:grid;gap:8px;margin-bottom:8px"></div><div id="luoi"></div></div>
   <div class="box"><div class="bar" style="margin-bottom:10px"><h4 style="margin:0;flex:1">Đã chọn và giờ thực hiện</h4><span id="chung" class="bar"><label for="lg0" style="margin:0">Loại giờ</label><select id="lg0">${chonLoai([...sel.values()].pop()?.loai || 0)}</select><label for="bd0" style="margin:0">Giờ chung</label><input id="bd0" class="gio" inputmode="numeric" placeholder="07:30" aria-label="Giờ bắt đầu chung"><span>đến</span><input id="kt0" class="gio" inputmode="numeric" placeholder="09:00" aria-label="Giờ kết thúc chung"><button id="ap">Áp dụng cho tất cả</button><button id="clear">Bỏ chọn toàn bộ</button></span></div><div id="chon"></div></div>
   <div class="luu"><span id="tong" role="status"></span><button class="p" id="save">Lưu kết quả</button></div>`;
@@ -1160,6 +1167,14 @@ function manNhap(kieu, ngay, all, xong = []) {
     sel.clear();
     ve();
   };
+  if ($('#themcv'))
+    $('#themcv').onclick = async () => {
+      const k = await hopThemViec();
+      if (!k) return;
+      NHO.clear(); // danh mục ở Giao việc, Kế hoạch cũng đọc lại
+      bao(`Đã thêm ${k.ten} vào danh mục công việc.`);
+      if (view === 'theoviec') theoviec(true); // các mục đã chọn và giờ đang nhập vẫn giữ
+    };
   bamExcel(
     kieu,
     () => $('#d').value || U.homNay,
@@ -3310,6 +3325,26 @@ function moQuyen(m) {
   phanquyen(m);
 }
 
+/* ---- Danh mục công việc: hộp nhập dùng chung cho Kế hoạch và Theo công việc ---- */
+const coThemViec = () => U.coGiao || U.coKeHoach; // cùng quy tắc với coThemViec_ trong Code.gs
+const oCV = x =>
+  oChu('k1', 'Tên công việc', x.ten || '', 'maxlength="100"') +
+  `<label class="o" for="k2" style="margin-top:10px">Chi tiết, tiêu chí<textarea id="k2" rows="2" maxlength="300">${esc(x.tieuChi || '')}</textarea></label>`;
+const docCV = d => {
+  const v = { ten: giaTri(d, 'k1'), tieuChi: giaTri(d, 'k2') };
+  if (!v.ten) throw new Error('Nhập tên công việc.');
+  return v;
+};
+/** Thêm một công việc vào danh mục. Trả {ten, tieuChi}, hoặc null nếu đóng hộp. */
+const hopThemViec = () =>
+  hopGui('Thêm công việc', oCV({}), 'Thêm công việc', async d => {
+    const v = docCV(d),
+      m = await api('kehoachthem', { viec: [{ so: 1, ...v }] });
+    if (m.loi.length) throw new Error(m.loi[0][1] + '.');
+    if (m.trung) throw new Error('Danh mục đã có công việc này.');
+    return v;
+  });
+
 /* ---- Kế hoạch: lệnh sản xuất theo ngày, danh mục công việc ---- */
 const K = { tu: '', den: '', the: 'lsx', tim: '', trang: 1 };
 const COT_KH = ['NGAY', 'LSX', 'MO_TA', 'TO', 'HANH_CHINH', 'TANG_CA', 'LAM_CA'],
@@ -3429,23 +3464,17 @@ async function kehoach(giu) {
     if (!v.lsx) throw new Error('Nhập LSX.');
     return v;
   };
-  const oCV = x =>
-      oChu('k1', 'Tên công việc', x.ten || '', 'maxlength="100"') +
-      `<label class="o" for="k2" style="margin-top:10px">Chi tiết, tiêu chí<textarea id="k2" rows="2" maxlength="300">${esc(x.tieuChi || '')}</textarea></label>`,
-    docCV = d => {
-      const v = { ten: giaTri(d, 'k1'), tieuChi: giaTri(d, 'k2') };
-      if (!v.ten) throw new Error('Nhập tên công việc.');
-      return v;
-    };
   $('#kthem').onclick = async () => {
     const L = lsx(),
-      k = await hopGui(L ? 'Thêm lệnh sản xuất' : 'Thêm công việc', L ? oLSX({}) : oCV({}), L ? 'Thêm LSX' : 'Thêm công việc', async d => {
-        const v = L ? docLSX(d) : docCV(d),
-          m = await api('kehoachthem', { [L ? 'lsx' : 'viec']: [{ so: 1, ...v }] });
-        if (m.loi.length) throw new Error(m.loi[0][1] + '.');
-        if (m.trung) throw new Error(L ? 'Ngày này đã có LSX đó cho tổ đó.' : 'Danh mục đã có công việc này.');
-        return v;
-      });
+      k = !L
+        ? await hopThemViec()
+        : await hopGui('Thêm lệnh sản xuất', oLSX({}), 'Thêm LSX', async d => {
+            const v = docLSX(d),
+              m = await api('kehoachthem', { lsx: [{ so: 1, ...v }] });
+            if (m.loi.length) throw new Error(m.loi[0][1] + '.');
+            if (m.trung) throw new Error('Ngày này đã có LSX đó cho tổ đó.');
+            return v;
+          });
     if (!k) return;
     bao(
       `Đã thêm ${k.lsx || k.ten}.` +

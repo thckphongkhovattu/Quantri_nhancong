@@ -31,8 +31,10 @@ main { flex: 1; min-width: 0 }
 
 /* Thanh đầu xanh và menu trái nền trắng. Điện thoại dùng khối "Điện thoại" ở cuối file. */
 nav { width: 224px; flex: none; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow: auto; background: #fff; border-right: 1px solid var(--vien) }
-.logo { flex: none; height: 64px; display: flex; flex-direction: column; justify-content: center; background: var(--xanh); color: #fff; padding: 0 20px; font-size: 25px; font-weight: 800; line-height: 1; letter-spacing: 1px; white-space: nowrap; position: sticky; top: 0; z-index: 1 }
-.logo small { font-size: 11px; font-weight: 600; letter-spacing: .2px; margin-top: 5px }
+.logo { flex: none; height: 64px; display: flex; flex-direction: column; justify-content: center; background: var(--xanh); color: #fff; padding: 0 20px; line-height: 1; white-space: nowrap; position: sticky; top: 0; z-index: 1 }
+.thaco { display: block }
+.logo .thaco { width: 112px }
+.logo small { font-size: 11px; font-weight: 600; letter-spacing: .2px; margin-top: 6px }
 nav h3 { font-size: 11px; font-weight: 600; color: var(--chu2); margin: 0; padding: 18px 20px 6px }
 nav a { display: flex; gap: 12px; align-items: center; position: relative; margin: 1px 10px; padding: 10px; border-radius: 10px; color: var(--chu); font-weight: 500; cursor: pointer; white-space: nowrap }
 nav a .ic { width: 20px; height: 20px; color: var(--net) }
@@ -45,7 +47,8 @@ nav a.on:before { content: ''; position: absolute; left: -10px; top: 6px; bottom
 .mini nav { width: 64px }
 .mini nav a { justify-content: center }
 .mini nav span, .mini .logo small { display: none }
-.mini .logo { padding: 0; align-items: center; font-size: 13px; letter-spacing: 0 }
+.mini .logo { padding: 0; align-items: center }
+.mini .logo .thaco { width: 46px }
 .mini nav h3 { padding: 0; margin: 8px 16px; border-top: 1px solid var(--vien) }
 .mini nav .logo+h3 { visibility: hidden }
 .mini #mini .ic { transform: rotate(180deg) }
@@ -87,12 +90,12 @@ label { display: inline-flex; gap: 8px; align-items: center; margin: 6px 24px 6p
   #app, .split { display: block }
   .list { width: 100% }
 }
-.auth { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; background: linear-gradient(180deg,var(--troi),#f6faff 70%) }
+.auth { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; background: url(https://quantri-nhancong.thckphongkhovattu.workers.dev/anh/nen-dang-nhap.webp) bottom center/auto 27.7% repeat-x, linear-gradient(180deg,#fef8e2 45%,#fcf5e0 62%,#fdf7e1 73%) }
 .card { width: 770px; max-width: 100%; min-height: 440px; display: flex; border-radius: 28px; overflow: hidden; background: #fff; box-shadow: 0 18px 40px #03529d26 }
 .side { flex: 0 0 50%; position: relative; display: flex; align-items: center; justify-content: center; text-align: center; color: #fff }
-.side svg { position: absolute; left: 0; top: 0; width: 430px; height: 100% }
+.side>svg { position: absolute; left: 0; top: 0; width: 430px; height: 100% }
 .side>div { position: relative; width: 345px; margin-right: 40px; font-size: 20px }
-.side .brand { font-size: 46px; font-weight: 800; letter-spacing: 1px }
+.side .brand .thaco { width: 220px; margin: 0 auto }
 .side hr { width: 72px; border: 1px solid #5ec2ff; margin: 14px auto 18px }
 .side b { display: block; font-size: 23px }
 .form { flex: 1; padding: 58px 38px 40px 15px; position: relative; color: var(--xanh) }
@@ -110,7 +113,7 @@ label { display: inline-flex; gap: 8px; align-items: center; margin: 6px 24px 6p
 @media (max-width:700px) {
   .card { display: block }
   .side { padding: 24px; background: var(--xanh) }
-  .side svg { display: none }
+  .side>svg { display: none }
   .side>div { width: auto; margin: 0 }
   .form { padding: 28px 22px }
 }
@@ -497,7 +500,8 @@ dialog.lon .ho label { gap: 8px; align-items: center; min-height: 32px }
   #app>nav, .rong, .toi, #pw { display: none }
   header { z-index: 5; padding: calc(8px + env(safe-area-inset-top)) 8px 8px 16px; flex-wrap: nowrap; min-height: 56px }
   h1 { display: flex; align-items: center; gap: 10px }
-  .hieu { display: block; font-size: 15px; font-weight: 800; letter-spacing: 1px; border-right: 1px solid #ffffff40; padding-right: 10px }
+  .hieu { display: block; border-right: 1px solid #ffffff40; padding-right: 10px }
+  .hieu .thaco { width: 68px }
   #tieude { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
   #re { justify-content: center; background: none; width: 44px; height: 44px; padding: 0 }
   #re .ic { width: 22px; height: 22px }

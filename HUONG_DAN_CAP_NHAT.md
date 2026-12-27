@@ -4,7 +4,7 @@
 |---|---|---|
 | src/Css.html (kiểu dáng), src/Java.html (chức năng giao diện), src/Index.html (khung) | Tự build khi commit | Cần cập nhật nếu còn dùng link /exec |
 | src/Code.gs | Không liên quan | **Bắt buộc cập nhật** |
-| worker.js, functions/api.js, wrangler.jsonc, ghep.mjs | Tự build khi commit | Không liên quan |
+| worker.js, functions/api.js, wrangler.jsonc, ghep.mjs, thư mục anh | Tự build khi commit | Không liên quan |
 
 ## Lần đầu chuyển sang bản tách file (đợt 12)
 Không cần đổi cài đặt trên Cloudflare, không cần chạy `nangCap`.
@@ -22,6 +22,12 @@ Không cần đổi cài đặt trên Cloudflare, không cần chạy `nangCap`.
 3. Bấm **Commit changes** một lần. File cùng tên được thay hết, không lo dán chồng.
 
 Nếu dán từng file: `src/Css.html`, `src/Java.html`, `ghep.mjs` trước, rồi `wrangler.jsonc`, `src/Index.html` sau cùng.
+
+## Đợt 15: logo, nền đăng nhập, icon cài đặt
+Bản này gồm cả đợt 14. Không cần chạy `nangCap`.
+1. **GitHub trước:** Add file → Upload files, kéo thả cùng lúc thư mục `anh`, thư mục `src`, file `ghep.mjs`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần. Thiếu thư mục `anh` thì Cloudflare báo lỗi và web giữ bản cũ.
+2. **Apps Script sau:** dán lại `Code.gs`, `Css`, `Java`, `Index`, rồi triển khai phiên bản mới như mục B.
+3. **Cài lên điện thoại:** mở link workers.dev (không dùng link /exec). Android: Chrome → ⋮ → Thêm vào màn hình chính hoặc Cài đặt ứng dụng. iPhone: Safari → Chia sẻ → Thêm vào MH chính. Máy đã lưu từ trước thì xóa biểu tượng cũ rồi thêm lại.
 
 ## A. Đưa lên GitHub
 1. Mở file trong repo, bấm biểu tượng bút chì. Hoặc dùng **Add file → Upload files** như trên.

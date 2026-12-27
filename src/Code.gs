@@ -313,7 +313,8 @@ const nhung_ = ten => HtmlService.createHtmlOutputFromFile(ten).getContent();
 function doGet() {
   return HtmlService.createTemplateFromFile('Index')
     .evaluate()
-    .setTitle('Hệ thống giao việc')
+    .setTitle('Quản trị nhân công')
+    .setFaviconUrl('https://quantri-nhancong.thckphongkhovattu.workers.dev/anh/tab-48.png')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
@@ -545,6 +546,8 @@ const coGiao_ = u => u.full || (u.leader && !!u.to);
 const coImport_ = u => u.full || (u.leader && u.quyen.includes('import') && !!u.to);
 const coNhanSu_ = u => u.full || (u.leader && u.quyen.includes('nhansu') && !!u.to);
 const coKeHoach_ = u => u.full || u.quyen.includes('kehoach');
+/** Thêm từng công việc vào danh mục: tổ trưởng có tổ không cần quyền kehoach. Trang kiểm tra cùng quy tắc bằng coThemViec. */
+const coThemViec_ = u => coGiao_(u) || coKeHoach_(u);
 const cungTo_ = (u, x) => !!u.to && to_(u.to) === to_(x.to);
 /** Người x có thuộc phạm vi quản lý của u không: toàn quyền, hoặc cùng tổ. */
 const quanLy_ = (u, x) => u.full || (!!x && cungTo_(u, x));
@@ -1582,11 +1585,15 @@ function kiemLSX_(x, cacTo) {
 }
 const khoaKH_ = (d, lsx, to) => [d, tron_(lsx), to_(to)].join('|'),
   oKH_ = x => [ngayGV_(x.ngay), x.lsx, x.moTa, x.to, ...[0, 1, 2].map(i => (x.loai.includes(i) ? 'x' : ''))];
-/** Thêm tay hoặc import. p.lsx: [{so,ngay,lsx,moTa,to,loai}], p.viec: [{so,ten,tieuChi}]. p.thu: chỉ kiểm tra. Dòng đã có thì bỏ qua. */
+/**
+ * Thêm tay hoặc import. p.lsx: [{so,ngay,lsx,moTa,to,loai}], p.viec: [{so,ten,tieuChi}]. p.thu: chỉ kiểm tra. Dòng đã có thì bỏ qua.
+ * Cần quyền kehoach, trừ khi chỉ thêm tay một công việc (coThemViec_).
+ */
 function themKeHoach_(u, ns, p) {
-  canKeHoach_(u);
   const L = p.lsx || [],
-    V = p.viec || [];
+    V = p.viec || [],
+    motViec = Array.isArray(L) && !L.length && Array.isArray(V) && V.length === 1 && !p.tep;
+  if (!motViec || !coThemViec_(u)) canKeHoach_(u);
   if (!Array.isArray(L) || !Array.isArray(V) || !(L.length + V.length)) throw new Error('Chưa có dòng nào để thêm.');
   if (L.length + V.length > 2000) throw new Error('Mỗi lần thêm tối đa 2.000 dòng. Hãy chia nhỏ.');
   const cacTo = cacTo_(ns),
@@ -1641,7 +1648,7 @@ function themKeHoach_(u, ns, p) {
   if (a.length || b.length) tangBan_();
   log(
     u.msnv,
-    `${p.tep ? 'Import kế hoạch' : 'Thêm kế hoạch'}: ${a.length} LSX, ${b.length} công việc, trùng ${tong - a.length - b.length}, lỗi ${loi.length}` +
+    `${p.tep ? 'Import kế hoạch' : motViec ? 'Thêm công việc' : 'Thêm kế hoạch'}: ${a.length} LSX, ${b.length} công việc, trùng ${tong - a.length - b.length}, lỗi ${loi.length}` +
       (a.length + b.length ? ` | ${[...a.map(x => x.ngay + ' ' + x.lsx), ...b.map(x => x.ten)].slice(0, 20).join(', ')}` : '')
   );
   return { lsx: a.length, viec: b.length, trung: tong - a.length - b.length, loi };
