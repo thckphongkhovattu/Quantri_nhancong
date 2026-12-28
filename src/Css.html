@@ -470,11 +470,13 @@ dialog.loccot::backdrop { background: #0f2f5722 }
 .kbar input[type=search] { width: 220px }
 #xem .box td.so:first-child { white-space: nowrap }
 .xong100 { margin-top: 6px; border-color: var(--luc); color: var(--luc); background: #fff }
-.haithe { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 }
-.haithe>div { border: 1px solid var(--vien); border-radius: 10px; padding: 14px; display: grid; gap: 8px; align-content: start }
-.haithe b { font-size: 14px; color: var(--chu) }
-.haithe p { margin: 0; min-height: 54px }
-.haithe button { height: 38px }
+.cacthe { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin: 12px 0 }
+.cacthe>div { border: 1px solid var(--vien); border-radius: 10px; padding: 14px; display: grid; gap: 8px; align-content: start }
+.cacthe b { font-size: 14px; color: var(--chu) }
+.cacthe p { margin: 0; min-height: 54px }
+.cacthe button { height: 38px }
+.mucmau { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 12px }
+.mucmau s { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c) }
 dialog.lon textarea { font: inherit; width: 100%; padding: 8px 10px; border: 1px solid var(--vien2); border-radius: 5px; resize: vertical; font-weight: 400 }
 .ho { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px }
 dialog.lon .ho label { gap: 8px; align-items: center; min-height: 32px }
@@ -487,9 +489,9 @@ dialog.lon .ho label { gap: 8px; align-items: center; min-height: 32px }
   .kbar input[type=search] { flex: 1 1 100%; height: 44px; border-radius: 8px }
   .kbar button { flex: 1 1 28% }
   #nthem { flex: 1 1 100% }
-  .haithe { grid-template-columns: 1fr }
-  .haithe p { min-height: 0 }
-  .haithe button, .xong100 { min-height: 44px; width: 100% }
+  .cacthe { grid-template-columns: 1fr }
+  .cacthe p { min-height: 0 }
+  .cacthe button, .xong100 { min-height: 44px; width: 100% }
 }
 
 /* Điện thoại: thanh đầu xanh, menu cố định ở đáy, ô lọc có nhãn phía trên */

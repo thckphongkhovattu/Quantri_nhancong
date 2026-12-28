@@ -29,6 +29,12 @@ Bản này gồm cả đợt 14. Không cần chạy `nangCap`.
 2. **Apps Script sau:** dán lại `Code.gs`, `Css`, `Java`, `Index`, rồi triển khai phiên bản mới như mục B.
 3. **Cài lên điện thoại:** mở link workers.dev (không dùng link /exec). Android: Chrome → ⋮ → Thêm vào màn hình chính hoặc Cài đặt ứng dụng. iPhone: Safari → Chia sẻ → Thêm vào MH chính. Máy đã lưu từ trước thì xóa biểu tượng cũ rồi thêm lại.
 
+## Đợt 16: import bắt đầu việc, tô màu file mẫu
+Không cần chạy `nangCap`, không đổi cột Sheet.
+1. **Apps Script trước:** dán lại `Code.gs`, `Css`, `Java`, rồi triển khai phiên bản mới như mục B.
+2. **GitHub sau:** Add file → Upload files, kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
+3. Tải lại web bằng Ctrl+F5, tải file mẫu mới. File mẫu cũ đã điền vẫn import được.
+
 ## A. Đưa lên GitHub
 1. Mở file trong repo, bấm biểu tượng bút chì. Hoặc dùng **Add file → Upload files** như trên.
 2. **Ctrl+A** rồi dán nội dung mới, bấm **Commit changes** vào `main`.

@@ -922,31 +922,107 @@ function giao_(u, ns, p) {
   );
   return { luu: kq.length, trung: ds.length - kq.length, loi, list: kq, lan: lanGiao_(kq.map(x => x.lsx)) };
 }
+/** Kiểm tra chung của import bắt đầu và kết thúc: quyền, số dòng. */
+function kiemTep_(u, dong, trong) {
+  canImport_(u); // có quyền import thì cũng có quyền giao việc
+  if (!Array.isArray(dong) || !dong.length) throw new Error(trong);
+  if (dong.length > 2000) throw new Error('Mỗi lần import tối đa 2.000 dòng. Hãy tách file.');
+}
+/**
+ * Tìm việc đã giao cho các dòng của một file import. Đọc GIAO_VIEC theo các ngày trong ngay, trả hàm tìm từng dòng:
+ * tim({so, id, d, m, lsx, cv, lg, dk}) -> dòng GIAO_VIEC, hoặc chuỗi là lý do không nhận.
+ * Có ID thì tìm theo ID và so lại ngày, MSNV, nội dung; không có ID thì tìm theo các cột đó. Hai dòng trỏ cùng một việc thì dòng sau bị báo lỗi.
+ */
+function timViecTep_(u, nv, ngay) {
+  const khoa = (d, m, viec, lsx, loai) => [d, ma(m), lsx ? 'L' + tron_(lsx) : 'V' + tron_(viec), tron_(loai)].join('|'),
+    co = docCacNgay_('GIAO_VIEC', COT_GV_.length, ngay.filter(ngayDung_)).filter(con_),
+    theoID = new Map(co.map(r => [String(r[0]), r])),
+    theoKhoa = new Map(),
+    gap = new Map();
+  co.filter(r => conLam_(r) && r[17] !== TU_GHI_).forEach(r => {
+    const k = khoa(ymd_(r[1]), r[2], r[5], r[6], r[7]);
+    if (!theoKhoa.has(k)) theoKhoa.set(k, []);
+    theoKhoa.get(k).push(r);
+  });
+  return ({ so, id, d, m, lsx, cv, lg, dk }) => {
+    if (!ngayDung_(d)) return 'Ngày không hợp lệ';
+    const x = nv.get(ma(m));
+    if (!x) return 'Không có MSNV ' + m;
+    if (!quanLy_(u, x)) return `MSNV ${m} không thuộc tổ của bạn`;
+    const k = khoa(d, m, cv, lsx, lg),
+      tim = id ? [theoID.get(String(id))].filter(Boolean) : (theoKhoa.get(k) || []).filter(r => !dk || gioO_(r[8]) === dk),
+      r = tim[0];
+    if (!r) return id ? 'Không còn việc có ID này trong ngày' : 'Không có việc đã giao khớp ngày, MSNV, nội dung, loại giờ';
+    if (tim.length > 1) return `Có ${tim.length} việc giống nhau, điền ID hoặc DK_BAT_DAU để phân biệt`;
+    if (id && khoa(ymd_(r[1]), r[2], r[5], r[6], r[7]) !== k) return 'ID không khớp ngày, MSNV, nội dung hoặc loại giờ. Tải lại file mẫu';
+    if (gap.has(String(r[0]))) return 'Trùng việc với dòng ' + gap.get(String(r[0]));
+    gap.set(String(r[0]), so);
+    return r;
+  };
+}
+/**
+ * Import bắt đầu việc. p.dong: [[số dòng, ID, ngày, MSNV, LSX, công việc, loại giờ, dự kiến bắt đầu, bắt đầu]]. p.thu: chỉ kiểm tra.
+ * Việc thành Đang làm. Việc đã có giờ bắt đầu thì bỏ qua, giữ giờ đã lưu.
+ */
+function batDau_(u, ns, p) {
+  kiemTep_(u, p.dong, 'File không có dòng nào điền BAT_DAU.');
+  const s = sheetGV_(),
+    nv = bangTK_(ns);
+  const lam = () => {
+    const tim = timViecTep_(
+        u,
+        nv,
+        p.dong.map(r => r[2])
+      ),
+      ghi = [],
+      loi = [];
+    let trung = 0;
+    p.dong.forEach(([so, id, d, m, lsx, cv, lg, dk, bd]) => {
+      const sai = x => void loi.push([so, x]);
+      if (!bd) return sai('Thiếu BAT_DAU');
+      const r = tim({ so, id, d, m, lsx, cv, lg, dk });
+      if (typeof r === 'string') return sai(r);
+      if (r[17] === TU_GHI_) return sai('Việc tự ghi đã có kết quả');
+      if (r[16] === TT_[4]) return sai('Việc đang chờ hủy, duyệt hoặc không duyệt trước');
+      if (r[16] === TT_[5]) return sai('Việc đã hủy');
+      if (gioO_(r[13])) return void trung++;
+      if (gioO_(r[14])) return sai('Việc đã có KET_THUC trên Sheet nhưng thiếu giờ bắt đầu, dùng file Kết thúc việc');
+      const l = dienGio_(r, bd, '');
+      if (l) return sai(l);
+      ghi.push(r);
+    });
+    return { ghi, loi, trung };
+  };
+  if (p.thu) {
+    const k = lam();
+    return { moi: k.ghi.length, trung: k.trung, loi: k.loi };
+  }
+  const kq = khoa_(() => {
+      const k = lam();
+      ghiKQ_(s, k.ghi);
+      return k;
+    }),
+    list = tenMoi_(kq.ghi.map(gon_), ns);
+  log(u.msnv, `Import bắt đầu: ${list.length} việc, đã bắt đầu trước đó ${kq.trung}, lỗi ${kq.loi.length}: ${tenViec_(list)}`);
+  return { luu: list.length, trung: kq.trung, loi: kq.loi, list };
+}
 /**
  * Import kết thúc việc và báo hủy. p.dong: [[số dòng, ID, ngày, MSNV, LSX, công việc, loại giờ, dự kiến bắt đầu, bắt đầu, kết thúc, tiến độ, ghi chú kết quả, báo hủy, nguyên nhân hủy]]. p.thu: chỉ kiểm tra.
  * Dòng đánh dấu báo hủy thành Chờ hủy kèm nguyên nhân, như nhân viên báo; duyệt ở Giao việc thì việc mới hủy. Các ô giờ của dòng đó không được ghi.
- * Có ID thì tìm theo ID và so lại ngày, MSNV, nội dung; không có ID thì tìm theo các cột đó. Việc đã kết thúc thì bỏ qua, giữ kết quả đã lưu.
+ * Cách tìm việc: timViecTep_. Việc đã kết thúc thì bỏ qua, giữ kết quả đã lưu.
  */
 function ketThuc_(u, ns, p) {
-  canImport_(u); // có quyền import thì cũng có quyền giao việc
-  if (!Array.isArray(p.dong) || !p.dong.length) throw new Error('File không có dòng nào điền KET_THUC hoặc BAO_HUY.');
-  if (p.dong.length > 2000) throw new Error('Mỗi lần import tối đa 2.000 dòng. Hãy tách file.');
+  kiemTep_(u, p.dong, 'File không có dòng nào điền KET_THUC hoặc BAO_HUY.');
   const s = sheetGV_(),
-    nv = bangTK_(ns),
-    ngay = p.dong.map(r => r[2]).filter(ngayDung_);
-  const khoa = (d, m, viec, lsx, loai) => [d, ma(m), lsx ? 'L' + tron_(lsx) : 'V' + tron_(viec), tron_(loai)].join('|');
+    nv = bangTK_(ns);
   const lam = () => {
-    const co = docCacNgay_('GIAO_VIEC', COT_GV_.length, ngay).filter(con_),
-      theoID = new Map(co.map(r => [String(r[0]), r])),
-      theoKhoa = new Map();
-    co.filter(r => conLam_(r) && r[17] !== TU_GHI_).forEach(r => {
-      const k = khoa(ymd_(r[1]), r[2], r[5], r[6], r[7]);
-      if (!theoKhoa.has(k)) theoKhoa.set(k, []);
-      theoKhoa.get(k).push(r);
-    });
-    const ghi = [],
-      loi = [],
-      gap = new Map();
+    const tim = timViecTep_(
+        u,
+        nv,
+        p.dong.map(r => r[2])
+      ),
+      ghi = [],
+      loi = [];
     let trung = 0,
       huy = 0;
     p.dong.forEach(([so, id, d, m, lsx, cv, lg, dk, bd, kt, td, gc, bh, nn]) => {
@@ -958,19 +1034,8 @@ function ketThuc_(u, ns, p) {
       if (xin && !lyDo) return sai('Báo hủy thì cần điền NGUYEN_NHAN_HUY');
       if (!xin && lyDo) return sai('Có NGUYEN_NHAN_HUY nhưng chưa điền x ở BAO_HUY');
       if (!xin && !kt) return sai('Thiếu KET_THUC');
-      if (!ngayDung_(d)) return sai('Ngày không hợp lệ');
-      const x = nv.get(ma(m));
-      if (!x) return sai('Không có MSNV ' + m);
-      if (!quanLy_(u, x)) return sai(`MSNV ${m} không thuộc tổ của bạn`);
-      const k = khoa(d, m, cv, lsx, lg),
-        tim = id ? [theoID.get(String(id))].filter(Boolean) : (theoKhoa.get(k) || []).filter(r => !dk || gioO_(r[8]) === dk),
-        r = tim[0];
-      if (!r) return sai(id ? 'Không còn việc có ID này trong ngày' : 'Không có việc đã giao khớp ngày, MSNV, nội dung, loại giờ');
-      if (tim.length > 1) return sai(`Có ${tim.length} việc giống nhau, điền ID hoặc DK_BAT_DAU để phân biệt`);
-      if (id && khoa(ymd_(r[1]), r[2], r[5], r[6], r[7]) !== k)
-        return sai('ID không khớp ngày, MSNV, nội dung hoặc loại giờ. Tải lại file mẫu');
-      if (gap.has(String(r[0]))) return sai('Trùng việc với dòng ' + gap.get(String(r[0])));
-      gap.set(String(r[0]), so);
+      const r = tim({ so, id, d, m, lsx, cv, lg, dk });
+      if (typeof r === 'string') return sai(r);
       if (r[17] === TU_GHI_) return sai(xin ? 'Việc tự ghi thì xóa ở Giao việc, không báo hủy' : 'Việc tự ghi đã có kết quả');
       if (xin) {
         if (r[16] === TT_[2]) return sai('Việc đã hoàn thành, không báo hủy được');
@@ -1980,6 +2045,7 @@ const VIEC_ = {
   suagiao: suaGiao_,
   xoagiao: xoaGiao_,
   duyethuy: duyetHuy_,
+  batdau: batDau_,
   ketthuc: ketThuc_,
   kehoach: dsKeHoach_,
   kehoachthem: themKeHoach_,
