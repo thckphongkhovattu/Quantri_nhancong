@@ -35,6 +35,17 @@ Không cần chạy `nangCap`, không đổi cột Sheet.
 2. **GitHub sau:** Add file → Upload files, kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
 3. Tải lại web bằng Ctrl+F5, tải file mẫu mới. File mẫu cũ đã điền vẫn import được.
 
+## Đợt 17: khóa danh mục công việc, tiêu chí khi giao việc
+Có cột mới TIEU_CHI ở cuối sheet GIAO_VIEC (cột W), nên **phải chạy `nangCap`**. Làm đúng thứ tự:
+1. Tạo một bản sao Google Sheets. Kiểm tra cột W của GIAO_VIEC đang trống.
+2. **Apps Script:** dán lại `Code.gs`, `Css`, `Java`, bấm Ctrl+S.
+3. Chọn hàm `nangCap` ở thanh trên, bấm **Chạy**. Nhật ký thực thi ghi "thêm cột TIEU_CHI" là được. Chạy lại không sao.
+4. Triển khai phiên bản mới như mục B. Chưa chạy `nangCap` mà đã triển khai thì app báo thiếu cột và chưa giao việc được.
+5. **GitHub sau cùng:** Add file → Upload files, kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
+6. Tải lại web bằng Ctrl+F5, tải file mẫu mới. File mẫu cũ vẫn import được.
+
+Quay lại bản cũ thì giữ nguyên cột TIEU_CHI, bản cũ không dùng tới nên vẫn chạy.
+
 ## A. Đưa lên GitHub
 1. Mở file trong repo, bấm biểu tượng bút chì. Hoặc dùng **Add file → Upload files** như trên.
 2. **Ctrl+A** rồi dán nội dung mới, bấm **Commit changes** vào `main`.

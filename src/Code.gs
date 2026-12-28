@@ -12,7 +12,7 @@ const LOAI_ = ['Hành chính', 'Tăng ca', 'Làm ca'],
   TT_ = ['Chưa bắt đầu', 'Đang làm', 'Hoàn thành', 'Đã xóa', 'Chờ hủy', 'Đã hủy'];
 const LOI_LOAI_ = `Loại giờ phải là ${LOAI_.join(', ')}`;
 // Số thứ tự cột GIAO_VIEC khi đọc bằng r[...]: 0 ID, 1 NGAY, 2 MSNV, 3 HO_TEN, 4 TO, 5 CONG_VIEC, 6 LSX, 7 LOAI_GIO, 8 DK_BAT_DAU, 9 DK_KET_THUC, 10 GHI_CHU,
-// 11 NGUOI_GIAO, 12 LUC_GIAO, 13 BAT_DAU, 14 KET_THUC, 15 SO_PHUT, 16 TRANG_THAI, 17 NGUON, 18 TIEN_DO, 19 GHI_CHU_NV, 20 LY_DO_HUY, 21 CAP_NHAT
+// 11 NGUOI_GIAO, 12 LUC_GIAO, 13 BAT_DAU, 14 KET_THUC, 15 SO_PHUT, 16 TRANG_THAI, 17 NGUON, 18 TIEN_DO, 19 GHI_CHU_NV, 20 LY_DO_HUY, 21 CAP_NHAT, 22 TIEU_CHI
 const COT_GV_ = [
   'ID',
   'NGAY',
@@ -35,7 +35,8 @@ const COT_GV_ = [
   'TIEN_DO',
   'GHI_CHU_NV',
   'LY_DO_HUY',
-  'CAP_NHAT'
+  'CAP_NHAT',
+  'TIEU_CHI'
 ];
 const con_ = r => !!r[0] && r[16] !== TT_[3],
   conLam_ = r => con_(r) && r[16] !== TT_[5]; // con_: dòng chưa xóa; conLam_: chưa xóa và chưa hủy
@@ -59,6 +60,12 @@ const safe = s =>
     .replace(/^[=+\-@]+/, '');
 /** Chữ người dùng gửi lên: bỏ ký tự công thức ở đầu, cắt độ dài. */
 const chu_ = (v, dai = 200) => safe(v ?? '').slice(0, dai);
+/** Tiêu chí hoàn thành: giữ xuống dòng và gạch đầu dòng, chỉ bỏ dấu = ở đầu để không thành công thức. */
+const chuTC_ = v =>
+  String(v ?? '')
+    .trim()
+    .replace(/^[=\s]+/, '')
+    .slice(0, 500);
 const hoa_ = s =>
   String(s ?? '')
     .normalize('NFC')
@@ -249,8 +256,9 @@ function themGV_(s, v) {
   [
     [5, 3],
     [9, 2],
-    [14, 2]
-  ].forEach(([c, k]) => s.getRange(cuoi + 1, c, v.length, k).setNumberFormat('@')); // giữ tổ, mã LSX, giờ dạng chữ
+    [14, 2],
+    [23, 1]
+  ].forEach(([c, k]) => s.getRange(cuoi + 1, c, v.length, k).setNumberFormat('@')); // giữ tổ, mã LSX, giờ, tiêu chí dạng chữ
   s.getRange(cuoi + 1, 1, v.length, COT_GV_.length).setValues(v.map(r => r.concat(Array(COT_GV_.length - r.length).fill('')))); // các cột nhân viên báo để trống
   return cuoi + 1;
 }
@@ -293,8 +301,13 @@ const viec_ = moi =>
   nho_('dm_viec', moi, () =>
     rows('CONG_VIEC')
       .filter(r => r[1])
-      .map(r => ({ ten: String(r[1]), tieuChi: String(r[2]) }))
+      .map(r => ({ ten: String(r[1]), tieuChi: chuTC_(r[2]) }))
   );
+/** Tiêu chí ghi sẵn trong CONG_VIEC, trả hàm tra theo tên công việc. Việc theo LSX tra theo dòng "Sản xuất", không có dòng đó thì trống. */
+const tieuChiSan_ = ds => {
+  const m = new Map(ds.map(x => [tron_(x.ten), x.tieuChi]));
+  return viec => m.get(tron_(viec)) || '';
+};
 // Bản nhớ tạm dùng chung nên giữ kế hoạch của mọi tổ, lọc theo người xem sau khi đọc
 const keHoach_ = (u, d, moi) =>
   nho_('dm_kh2_' + d, moi, () =>
@@ -408,8 +421,9 @@ function nangCap() {
       [5, 3],
       [9, 2],
       [14, 2],
-      [20, 2]
-    ].forEach(([c, k]) => gv.getRange(2, c, n() - 1, k).setNumberFormat('@')); // tổ, tên việc, mã LSX, giờ, ghi chú giữ dạng chữ
+      [20, 2],
+      [23, 1]
+    ].forEach(([c, k]) => gv.getRange(2, c, n() - 1, k).setNumberFormat('@')); // tổ, tên việc, mã LSX, giờ, ghi chú, tiêu chí giữ dạng chữ
     gv.getRange(2, 19, n() - 1, 1).setNumberFormat('0');
     gv.getRange(2, 22, n() - 1, 1).setNumberFormat('HH:mm dd/MM/yyyy');
     // Theo LSX, Theo công việc nay là quyền riêng: Leader đang dùng được thì giữ. Chỉ làm một lần, cùng lúc thêm cột NGUON.
@@ -546,8 +560,6 @@ const coGiao_ = u => u.full || (u.leader && !!u.to);
 const coImport_ = u => u.full || (u.leader && u.quyen.includes('import') && !!u.to);
 const coNhanSu_ = u => u.full || (u.leader && u.quyen.includes('nhansu') && !!u.to);
 const coKeHoach_ = u => u.full || u.quyen.includes('kehoach');
-/** Thêm từng công việc vào danh mục: tổ trưởng có tổ không cần quyền kehoach. Trang kiểm tra cùng quy tắc bằng coThemViec. */
-const coThemViec_ = u => coGiao_(u) || coKeHoach_(u);
 const cungTo_ = (u, x) => !!u.to && to_(u.to) === to_(x.to);
 /** Người x có thuộc phạm vi quản lý của u không: toàn quyền, hoặc cùng tổ. */
 const quanLy_ = (u, x) => u.full || (!!x && cungTo_(u, x));
@@ -613,8 +625,9 @@ const gon_ = r => ({
   tt: Math.max(0, TT_.indexOf(r[16])),
   td: r[17] === TU_GHI_ ? 100 : tienDo_(r[18]) || 0,
   gn: String(r[19] ?? ''),
-  lh: String(r[20] ?? '')
-}); // tiến độ, ghi chú nhân viên, lý do hủy
+  lh: String(r[20] ?? ''),
+  tc: String(r[22] ?? '')
+}); // tiến độ, ghi chú nhân viên, lý do hủy, tiêu chí hoàn thành
 /**
  * Lần giao của LSX. Một lần giao: các dòng cùng LSX, cùng ngày làm, được giao trong một lượt bấm (cùng LUC_GIAO), dù cho nhiều người.
  * Việc đã hủy, đã xóa và việc tự ghi không tính. Tính từ các cột đang có, không lưu thêm cột.
@@ -813,13 +826,16 @@ const bangKH_ = (u, ngay) =>
 const bangViec_ = ds => new Map(ds.map(x => [hoa_(x.ten), x.ten])),
   bangLoai_ = () => new Map(LOAI_.map(x => [hoa_(x), x]));
 /**
- * Kiểm tra các dòng giao. dong: [[số dòng, ngày, MSNV, LSX, công việc, loại giờ, giờ bắt đầu, giờ kết thúc, ghi chú]].
+ * Kiểm tra các dòng giao. dong: [[số dòng, ngày, MSNV, LSX, công việc, loại giờ, giờ bắt đầu, giờ kết thúc, ghi chú, tiêu chí]].
+ * Tiêu chí không gửi (null) thì lấy theo CONG_VIEC, hoặc giữ như cũ nếu đang sửa mà không đổi nội dung việc; gửi chuỗi trống là cố ý để trống.
  * Trả {ds, loi}. Dùng chung cho giao tay, import và sửa. giu: LSX hoặc việc đang có của dòng đang sửa, được giữ dù đã rời danh mục.
  */
 function kiemGiao_(u, ns, dong, giu) {
   const xa = congNgay_(homNay_(), 60);
   const nv = bangTK_(ns);
-  const dm = bangViec_(viec_()),
+  const danhMuc = viec_(),
+    san = tieuChiSan_(danhMuc),
+    dm = bangViec_(danhMuc),
     kh = bangKH_(
       u,
       dong.filter(r => r[3] && ngayDung_(r[1]) && r[1] <= xa).map(r => r[1])
@@ -831,7 +847,7 @@ function kiemGiao_(u, ns, dong, giu) {
   }
   const ds = [],
     loi = [];
-  dong.forEach(([so, d, m, lsx, cv, lg, bd, kt, ghiChu]) => {
+  dong.forEach(([so, d, m, lsx, cv, lg, bd, kt, ghiChu, tc]) => {
     const x = nv.get(ma(m)),
       L = loai.get(hoa_(lg)),
       v = lsx ? kh.get(d + '|' + hoa_(lsx)) : dm.get(hoa_(cv));
@@ -851,8 +867,22 @@ function kiemGiao_(u, ns, dong, giu) {
                 : giu && giu.tg
                   ? ''
                   : loiGio_(bd, kt)); // việc tự ghi không có giờ dự kiến
-    if (sai) loi.push([so, sai]);
-    else ds.push({ so, d, x, viec: lsx ? SX_ : v, lsx: lsx ? v : '', loai: L, bd, kt, ghiChu: chu_(ghiChu) });
+    if (sai) return void loi.push([so, sai]);
+    const viec = lsx ? SX_ : v,
+      maLSX = lsx ? v : '',
+      cu = giu && giu.viec === viec && giu.lsx === maLSX;
+    ds.push({
+      so,
+      d,
+      x,
+      viec,
+      lsx: maLSX,
+      loai: L,
+      bd,
+      kt,
+      ghiChu: chu_(ghiChu),
+      tieuChi: tc != null ? chuTC_(tc) : cu ? giu.tc : giu && giu.tg ? '' : san(viec)
+    });
   });
   return { ds, loi };
 }
@@ -908,7 +938,12 @@ function giao_(u, ns, p) {
         '',
         '',
         TT_[0],
-        'Giao'
+        'Giao',
+        '',
+        '',
+        '',
+        '',
+        x.tieuChi
       ]),
       dau = themGV_(s, v);
     return v.map((r, i) => {
@@ -1166,14 +1201,16 @@ function suaGiao_(u, ns, p) {
     r[8] = x.bd;
     r[9] = x.kt;
     r[10] = x.ghiChu;
+    r[22] = x.tieuChi;
     const l = dienGio_(r, p.bd || '', p.kt || '', tdGui_(p), p.gcnv === undefined ? undefined : chu_(p.gcnv));
     if (l) throw new Error(l + '.');
     s.getRange(r.dong, 5, 1, 3).setNumberFormat('@');
     s.getRange(r.dong, 9, 1, 2).setNumberFormat('@');
+    s.getRange(r.dong, 23, 1, 1).setNumberFormat('@');
     return [ghiGiao_(s, r), cu];
   });
   const ta = x =>
-    `${x.msnv} ${x.lsx || x.viec} ${LOAI_[x.loai] || 'chưa phân loại'} ${x.tg ? TU_GHI_ : x.dbd + '-' + x.dkt}, làm ${x.bd || '?'}-${x.kt || '?'}, ${x.td}%`;
+    `${x.msnv} ${x.lsx || x.viec} ${LOAI_[x.loai] || 'chưa phân loại'} ${x.tg ? TU_GHI_ : x.dbd + '-' + x.dkt}, làm ${x.bd || '?'}-${x.kt || '?'}, ${x.td}%${x.tc ? `, tiêu chí: ${x.tc.slice(0, 80)}` : ''}`;
   log(u.msnv, `Sửa việc ${r.id} | trước: ${ta(truoc)} | sau: ${ta(r)}`);
   return Object.assign(r, { lan: lanGiao_([truoc.lsx, r.lsx]) });
 }
@@ -1237,7 +1274,7 @@ function timNhieu_(s, viec) {
   docTheoID_(s, can).forEach(r => kq.set(String(r[0]), r));
   return kq;
 }
-/** Ghi phần kết quả (từ cột BAT_DAU đến hết) của các dòng đã đổi. Dòng liền nhau ghi chung; không đụng dòng của việc khác. */
+/** Ghi phần kết quả (từ cột BAT_DAU đến CAP_NHAT) của các dòng đã đổi. Dòng liền nhau ghi chung; không đụng dòng của việc khác. */
 function ghiKQ_(s, ds) {
   const gio = v => gioO_(v) || (v instanceof Date ? '' : v); // ô giờ có người sửa tay thành kiểu giờ thì đổi lại dạng chữ
   ds.sort((a, b) => a.dong - b.dong);
@@ -1248,9 +1285,7 @@ function ghiKQ_(s, ds) {
       [14, 2],
       [20, 2]
     ].forEach(([c, k]) => s.getRange(ds[i].dong, c, j - i, k).setNumberFormat('@'));
-    s.getRange(ds[i].dong, 14, j - i, COT_GV_.length - 13).setValues(
-      ds.slice(i, j).map(r => [gio(r[13]), gio(r[14]), ...r.slice(15, COT_GV_.length)])
-    );
+    s.getRange(ds[i].dong, 14, j - i, 9).setValues(ds.slice(i, j).map(r => [gio(r[13]), gio(r[14]), ...r.slice(15, 22)]));
     i = j;
   }
 }
@@ -1602,7 +1637,8 @@ function dongTrong_(s, cot, n = 1) {
   if (thieu > 0) s.insertRowsAfter(s.getMaxRows(), thieu);
   return i + 1;
 }
-/* ---- Kế hoạch: lệnh sản xuất theo ngày (KE_HOACH) và danh mục công việc (CONG_VIEC). Quyền kehoach ---- */
+/* ---- Kế hoạch: lệnh sản xuất theo ngày (KE_HOACH). Quyền kehoach. Danh mục công việc (CONG_VIEC) chỉ đọc: thêm, sửa, xóa trên Google Sheets ---- */
+const KHOA_CV_ = 'Danh mục công việc chỉ thêm, sửa, xóa ở sheet CONG_VIEC trên Google Sheets';
 const gonKH_ = r => ({
   dong: r.dong,
   d: ymd_(r[1]),
@@ -1611,10 +1647,6 @@ const gonKH_ = r => ({
   to: String(r[4] ?? ''),
   loai: [0, 1, 2].filter(i => String(r[5 + i] ?? '').trim())
 });
-const docCV_ = () =>
-  rows('CONG_VIEC')
-    .map((r, i) => ({ dong: i + 2, ten: String(r[1] ?? ''), tieuChi: String(r[2] ?? '') }))
-    .filter(x => x.ten.trim());
 /** Số việc đã giao (chưa hủy, chưa xóa, không tính việc tự ghi) theo ngày và LSX: Map "ngày|LSX" -> số việc. */
 function demGiao_(tu, den) {
   const m = new Map();
@@ -1635,7 +1667,7 @@ function dsKeHoach_(u, ns, p) {
     .filter(r => r[2] !== '' && thayKH_(u, r[4]))
     .map(gonKH_)
     .map(x => Object.assign(x, { giao: dem.get(x.d + '|' + tron_(x.lsx)) || 0 }));
-  return { lsx, lan: lanGiao_(lsx.map(x => x.lsx)), viec: docCV_(), cacTo: cacTo_(ns) };
+  return { lsx, lan: lanGiao_(lsx.map(x => x.lsx)), viec: viec_(true), cacTo: cacTo_(ns) };
 }
 /** Kiểm tra một LSX: {ngay,lsx,moTa,to,loai:[0..2]}. Trả chuỗi lỗi, hoặc dòng đã chuẩn hóa. Tổ phải có trong NHAN_SU vì cột TO của KE_HOACH là danh sách thả xuống. */
 function kiemLSX_(x, cacTo) {
@@ -1651,47 +1683,41 @@ function kiemLSX_(x, cacTo) {
 const khoaKH_ = (d, lsx, to) => [d, tron_(lsx), to_(to)].join('|'),
   oKH_ = x => [ngayGV_(x.ngay), x.lsx, x.moTa, x.to, ...[0, 1, 2].map(i => (x.loai.includes(i) ? 'x' : ''))];
 /**
- * Thêm tay hoặc import. p.lsx: [{so,ngay,lsx,moTa,to,loai}], p.viec: [{so,ten,tieuChi}]. p.thu: chỉ kiểm tra. Dòng đã có thì bỏ qua.
- * Cần quyền kehoach, trừ khi chỉ thêm tay một công việc (coThemViec_).
+ * Thêm tay hoặc import. p.lsx: [{so,ngay,lsx,moTa,to,loai}]. p.thu: chỉ kiểm tra. Dòng đã có thì bỏ qua.
+ * p.viec: dòng công việc từ file mẫu cũ hoặc trang chưa tải lại, luôn bị báo lỗi vì danh mục đã khóa (KHOA_CV_).
  */
 function themKeHoach_(u, ns, p) {
+  canKeHoach_(u);
   const L = p.lsx || [],
-    V = p.viec || [],
-    motViec = Array.isArray(L) && !L.length && Array.isArray(V) && V.length === 1 && !p.tep;
-  if (!motViec || !coThemViec_(u)) canKeHoach_(u);
+    V = p.viec || [];
   if (!Array.isArray(L) || !Array.isArray(V) || !(L.length + V.length)) throw new Error('Chưa có dòng nào để thêm.');
   if (L.length + V.length > 2000) throw new Error('Mỗi lần thêm tối đa 2.000 dòng. Hãy chia nhỏ.');
   const cacTo = cacTo_(ns),
     loi = [],
-    ds = [],
-    cv = [];
+    ds = [];
   L.forEach(x => {
     const k = kiemLSX_(x, cacTo);
     typeof k === 'string' ? loi.push([x.so, k]) : ds.push(k);
   });
-  V.forEach(x => {
-    const ten = chu_(x.ten, 100);
-    ten ? cv.push({ ten, tieuChi: chu_(x.tieuChi, 300) }) : loi.push([x.so, 'Thiếu tên công việc']);
-  });
+  V.forEach(x => loi.push([x.so, KHOA_CV_]));
   const loc = () => {
-    const a = new Set(
-        docCacNgay_(
-          'KE_HOACH',
-          8,
-          ds.map(x => x.ngay)
-        ).map(r => khoaKH_(ymd_(r[1]), r[2], r[4]))
-      ),
-      b = new Set(cv.length ? docCV_().map(x => tron_(x.ten)) : []);
-    const moi = (co, k) => !co.has(k) && !!co.add(k);
-    return [ds.filter(x => moi(a, khoaKH_(x.ngay, x.lsx, x.to))), cv.filter(x => moi(b, tron_(x.ten)))];
+    const co = new Set(
+      docCacNgay_(
+        'KE_HOACH',
+        8,
+        ds.map(x => x.ngay)
+      ).map(r => khoaKH_(ymd_(r[1]), r[2], r[4]))
+    );
+    return ds.filter(x => {
+      const k = khoaKH_(x.ngay, x.lsx, x.to);
+      return !co.has(k) && !!co.add(k);
+    });
   };
-  const tong = ds.length + cv.length;
-  if (p.thu) {
-    const [a, b] = loc();
-    return { lsx: a.length, viec: b.length, trung: tong - a.length - b.length, loi };
-  }
-  const [a, b] = khoa_(() => {
-    const [a, b] = loc();
+  // viec luôn là 0, giữ lại cho trang mở từ trước đợt 17
+  const tra = n => ({ lsx: n, viec: 0, trung: ds.length - n, loi });
+  if (p.thu) return tra(loc().length);
+  const moi = khoa_(() => {
+    const a = loc();
     if (a.length) {
       const s = sh('KE_HOACH'),
         d = dongTrong_(s, 3, a.length);
@@ -1700,23 +1726,20 @@ function themKeHoach_(u, ns, p) {
       s.getRange(d, 2, a.length, 7).setValues(a.map(oKH_));
       danhSTT_(s, d, a.length);
     }
-    if (b.length) {
-      const s = sh('CONG_VIEC'),
-        d = dongTrong_(s, 2, b.length);
-      s.getRange(d, 2, b.length, 2)
-        .setNumberFormat('@')
-        .setValues(b.map(x => [x.ten, x.tieuChi]));
-      danhSTT_(s, d, b.length);
-    }
-    return [a, b];
+    return a;
   });
-  if (a.length || b.length) tangBan_();
+  if (moi.length) tangBan_();
   log(
     u.msnv,
-    `${p.tep ? 'Import kế hoạch' : motViec ? 'Thêm công việc' : 'Thêm kế hoạch'}: ${a.length} LSX, ${b.length} công việc, trùng ${tong - a.length - b.length}, lỗi ${loi.length}` +
-      (a.length + b.length ? ` | ${[...a.map(x => x.ngay + ' ' + x.lsx), ...b.map(x => x.ten)].slice(0, 20).join(', ')}` : '')
+    `${p.tep ? 'Import kế hoạch' : 'Thêm kế hoạch'}: ${moi.length} LSX, trùng ${ds.length - moi.length}, lỗi ${loi.length}` +
+      (moi.length
+        ? ` | ${moi
+            .slice(0, 20)
+            .map(x => x.ngay + ' ' + x.lsx)
+            .join(', ')}`
+        : '')
   );
-  return { lsx: a.length, viec: b.length, trung: tong - a.length - b.length, loi };
+  return tra(moi.length);
 }
 /** Điền số thứ tự nối tiếp vào cột A cho các dòng vừa thêm; ô đã có số hoặc công thức kéo sẵn thì giữ. */
 function danhSTT_(s, d, n) {
@@ -1730,68 +1753,51 @@ function danhSTT_(s, d, n) {
   });
 }
 /**
- * Sửa hoặc xóa một dòng kế hoạch. p.kieu: 'lsx' hoặc 'viec'; p.dong, p.cu: số dòng và nội dung trang đang thấy, để không sửa nhầm khi sheet đã đổi;
+ * Sửa hoặc xóa một LSX. p.dong, p.cu: số dòng và nội dung trang đang thấy, để không sửa nhầm khi sheet đã đổi;
  * p.moi: nội dung mới, hoặc p.xoa. LSX đang có việc được giao thì trả {dung: số việc}, chờ gửi lại với p.chac; đổi mã thì đổi theo ở các việc đó.
  */
 function suaKeHoach_(u, ns, p) {
   canKeHoach_(u);
-  const theoLSX = p.kieu === 'lsx',
-    cu = p.cu || {},
-    s = sh(theoLSX ? 'KE_HOACH' : 'CONG_VIEC');
-  if (!theoLSX && p.kieu !== 'viec') throw new Error('Yêu cầu không hợp lệ.');
-  const moi = p.xoa
-    ? null
-    : theoLSX
-      ? kiemLSX_(p.moi || {}, cacTo_(ns))
-      : { ten: chu_(p.moi?.ten, 100), tieuChi: chu_(p.moi?.tieuChi, 300) };
+  if (p.kieu === 'viec') throw new Error(KHOA_CV_ + '.');
+  if (p.kieu !== 'lsx') throw new Error('Yêu cầu không hợp lệ.');
+  const cu = p.cu || {},
+    s = sh('KE_HOACH'),
+    moi = p.xoa ? null : kiemLSX_(p.moi || {}, cacTo_(ns));
   if (typeof moi === 'string') throw new Error(moi + '.');
-  if (moi && !theoLSX && !moi.ten) throw new Error('Nhập tên công việc.');
   const kq = khoa_(() => {
-    const ds = theoLSX ? (ngayDung_(cu.d) ? docNgay_('KE_HOACH', 8, cu.d, cu.d).map(gonKH_) : []) : docCV_();
-    const giong = x =>
-      theoLSX
-        ? x.lsx === cu.lsx && x.to === cu.to && x.moTa === cu.moTa && x.loai.join() === (cu.loai || []).join()
-        : x.ten === cu.ten && x.tieuChi === cu.tieuChi;
+    const ds = ngayDung_(cu.d) ? docNgay_('KE_HOACH', 8, cu.d, cu.d).map(gonKH_) : [];
+    const giong = x => x.lsx === cu.lsx && x.to === cu.to && x.moTa === cu.moTa && x.loai.join() === (cu.loai || []).join();
     const x = ds.find(y => y.dong === p.dong && giong(y)) || (k => k.length === 1 && k[0])(ds.filter(giong));
-    if (x && theoLSX && !thayKH_(u, x.to)) throw new Error('LSX này thuộc kế hoạch của tổ khác.');
+    if (x && !thayKH_(u, x.to)) throw new Error('LSX này thuộc kế hoạch của tổ khác.');
     if (!x) throw new Error('Dòng này vừa được đổi trên sheet. Bấm Làm mới rồi làm lại.');
-    if (theoLSX) {
-      const conMa = ds.some(y => y.dong !== x.dong && tron_(y.lsx) === tron_(x.lsx)),
-        doiMa = !moi || moi.lsx !== x.lsx,
-        doiNgay = !!moi && moi.ngay !== x.d;
-      const viec =
-        (doiMa || doiNgay) && !conMa
-          ? docNgay_('GIAO_VIEC', COT_GV_.length, x.d, x.d).filter(r => con_(r) && tron_(r[6]) === tron_(x.lsx))
-          : [];
-      const dung = viec.filter(conLam_).length;
-      if (dung && doiNgay)
-        throw new Error(
-          `LSX này đang có ${dung} việc được giao trong ngày ${x.d.split('-').reverse().join('/')} nên không đổi ngày được. Hãy thêm LSX cho ngày mới.`
-        );
-      if (dung && !p.chac) return { dung };
-      if (moi) {
-        if (
-          khoaKH_(moi.ngay, moi.lsx, moi.to) !== khoaKH_(x.d, x.lsx, x.to) &&
-          docNgay_('KE_HOACH', 8, moi.ngay, moi.ngay).some(
-            r => r.dong !== x.dong && khoaKH_(ymd_(r[1]), r[2], r[4]) === khoaKH_(moi.ngay, moi.lsx, moi.to)
-          )
+    const conMa = ds.some(y => y.dong !== x.dong && tron_(y.lsx) === tron_(x.lsx)),
+      doiMa = !moi || moi.lsx !== x.lsx,
+      doiNgay = !!moi && moi.ngay !== x.d;
+    const viec =
+      (doiMa || doiNgay) && !conMa
+        ? docNgay_('GIAO_VIEC', COT_GV_.length, x.d, x.d).filter(r => con_(r) && tron_(r[6]) === tron_(x.lsx))
+        : [];
+    const dung = viec.filter(conLam_).length;
+    if (dung && doiNgay)
+      throw new Error(
+        `LSX này đang có ${dung} việc được giao trong ngày ${x.d.split('-').reverse().join('/')} nên không đổi ngày được. Hãy thêm LSX cho ngày mới.`
+      );
+    if (dung && !p.chac) return { dung };
+    if (moi) {
+      if (
+        khoaKH_(moi.ngay, moi.lsx, moi.to) !== khoaKH_(x.d, x.lsx, x.to) &&
+        docNgay_('KE_HOACH', 8, moi.ngay, moi.ngay).some(
+          r => r.dong !== x.dong && khoaKH_(ymd_(r[1]), r[2], r[4]) === khoaKH_(moi.ngay, moi.lsx, moi.to)
         )
-          throw new Error('Ngày này đã có LSX đó cho tổ đó.');
-        s.getRange(x.dong, 3, 1, 3).setNumberFormat('@');
-        s.getRange(x.dong, 2, 1, 7).setValues([oKH_(moi)]);
-        if (doiMa && viec.length) {
-          const g = sheetGV_();
-          viec.forEach(r => g.getRange(r.dong, 7).setNumberFormat('@').setValue(moi.lsx));
-        }
-        return { x, doi: doiMa ? viec.length : 0 };
+      )
+        throw new Error('Ngày này đã có LSX đó cho tổ đó.');
+      s.getRange(x.dong, 3, 1, 3).setNumberFormat('@');
+      s.getRange(x.dong, 2, 1, 7).setValues([oKH_(moi)]);
+      if (doiMa && viec.length) {
+        const g = sheetGV_();
+        viec.forEach(r => g.getRange(r.dong, 7).setNumberFormat('@').setValue(moi.lsx));
       }
-    } else if (moi) {
-      if (tron_(moi.ten) !== tron_(x.ten) && ds.some(y => tron_(y.ten) === tron_(moi.ten)))
-        throw new Error('Danh mục đã có công việc này.');
-      s.getRange(x.dong, 2, 1, 2)
-        .setNumberFormat('@')
-        .setValues([[moi.ten, moi.tieuChi]]);
-      return { x, doi: 0 };
+      return { x, doi: doiMa ? viec.length : 0 };
     }
     xoaDong_(s, [x.dong]);
     if (x.dong <= s.getMaxRows() && /#REF!/.test(s.getRange(x.dong, 1).getFormula() + s.getRange(x.dong, 1).getValue()))
@@ -1801,13 +1807,10 @@ function suaKeHoach_(u, ns, p) {
   });
   if (kq.dung) return kq;
   tangBan_();
-  const ta = x =>
-    theoLSX
-      ? [x.d || x.ngay, x.lsx, x.to, x.moTa, x.loai.map(i => LOAI_[i]).join('+')].filter(Boolean).join(' ')
-      : x.ten + (x.tieuChi ? ` (${x.tieuChi})` : '');
+  const ta = x => [x.d || x.ngay, x.lsx, x.to, x.moTa, x.loai.map(i => LOAI_[i]).join('+')].filter(Boolean).join(' ');
   log(
     u.msnv,
-    `${p.xoa ? 'Xóa' : 'Sửa'} ${theoLSX ? 'LSX' : 'công việc'} trong kế hoạch | ${ta(kq.x)}${moi ? ` | sau: ${ta(moi)}` : ''}${kq.doi ? ` | đổi mã ở ${kq.doi} việc đã giao` : ''}`
+    `${p.xoa ? 'Xóa' : 'Sửa'} LSX trong kế hoạch | ${ta(kq.x)}${moi ? ` | sau: ${ta(moi)}` : ''}${kq.doi ? ` | đổi mã ở ${kq.doi} việc đã giao` : ''}`
   );
   return { xong: true, doi: kq.doi };
 }
@@ -1892,7 +1895,7 @@ function dongBoLai() {
 }
 /**
  * Bổ sung và tính lại n dòng GIAO_VIEC từ dòng dau. sua(cột): cột đó vừa được sửa tay.
- * Điền ID (dòng mới hoặc dòng chép có ID trùng), họ tên và tổ theo MSNV, công việc của dòng LSX; đưa giờ, loại giờ, tiến độ về đúng dạng; tính số phút, trạng thái.
+ * Điền ID (dòng mới hoặc dòng chép có ID trùng), họ tên và tổ theo MSNV, công việc của dòng LSX, tiêu chí còn trống theo CONG_VIEC; đưa giờ, loại giờ, tiến độ về đúng dạng; tính số phút, trạng thái.
  * Chỉ ghi các cột có đổi. Gọi trong khoa_. Trả {doi: số dòng đổi, nhac: các chỗ cần người sửa xem lại}.
  */
 function dongBo_(s, dau, n, sua) {
@@ -1905,6 +1908,7 @@ function dongBo_(s, dau, n, sua) {
     ),
     nhac = [],
     luc = new Date();
+  let san = null; // chỉ đọc CONG_VIEC khi có dòng cần điền tiêu chí
   const coDL = r => [1, 2, 5, 6].some(i => r[i] !== ''),
     soLan = new Map();
   s.getRange(2, 1, Math.max(1, s.getLastRow() - 1), 1)
@@ -1923,7 +1927,8 @@ function dongBo_(s, dau, n, sua) {
       }; // bo: đã xóa hoặc đã hủy, không cần nhắc
     if (!coDL(r)) return r;
     const id = String(r[0]),
-      day = !!ymd_(r[1]) && !!r[2] && (r[5] !== '' || r[6] !== '');
+      day = !!ymd_(r[1]) && !!r[2] && (r[5] !== '' || r[6] !== ''),
+      vuaGiao = !id || sua(5) || sua(6); // dòng mới thêm tay, hoặc vừa đổi nội dung
     if (r[6] !== '' && r[5] === '') r[5] = SX_;
     if (day && (!id || soLan.get(id) > 1)) {
       if (id) soLan.set(id, soLan.get(id) - 1);
@@ -1956,6 +1961,7 @@ function dongBo_(s, dau, n, sua) {
       const l = loiGio_(bd, kt);
       if (l) nhacDong(l);
     }
+    if (day && vuaGiao && !tg && !bo && r[22] === '') r[22] = (san = san || tieuChiSan_(viec_(true)))(r[5]);
     r[15] = bd && kt ? phutCong_(r[7], bd, kt) : '';
     if (tienDo_(r[18]) === null) nhacDong('TIEN_DO cần từ 0 đến 100');
     else if (!tg && r[16] === TT_[2] && r[18] < 100 && !String(r[19]).trim()) nhacDong(`kết thúc ở ${r[18]}% thì cần GHI_CHU_NV`);
@@ -1976,7 +1982,7 @@ function dongBo_(s, dau, n, sua) {
       let j = i + 1;
       while (j < n && khac(moi[j][c], cu[j][c])) j++;
       const o = s.getRange(dau + i, c + 1, j - i, 1);
-      if ([4, 5, 6, 8, 9, 13, 14].includes(c)) o.setNumberFormat('@');
+      if ([4, 5, 6, 8, 9, 13, 14, 22].includes(c)) o.setNumberFormat('@');
       if (c === 18) o.setNumberFormat('0');
       if (c === 21 || c === 12) o.setNumberFormat('HH:mm dd/MM/yyyy');
       o.setValues(moi.slice(i, j).map(r => [r[c]]));
