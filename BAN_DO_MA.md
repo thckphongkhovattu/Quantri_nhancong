@@ -72,7 +72,7 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 | Ghi GIAO_VIEC | `themGV_` (thêm dòng một lần, tự thêm dòng trống), `idGV_`, `ngayGV_`; việc tự ghi: `khoaDong_`, `phanLoai_` (so trùng, việc đã giao, chồng giờ), `ghi_` |
 | Giờ | `gioDung_`, `gioO_`, `phutNgay_`, `soPhut_`, `loiGio_` |
 | Quyền | `SAN_` (có sẵn theo vai trò), `QUYEN_` (cấp thêm được), `to_` (so tên tổ), `vaiTro_`, `coGiao_`, `coImport_`, `nhapKQ_` (quyền `theolsx`, `theoviec`), `cungTo_`, `quanLy_` (toàn quyền hoặc cùng tổ); báo lỗi khi thiếu quyền: `need_`, `canGiao_`, `canImport_`, `canNhanSu_`, `canKeHoach_`, `canQuyen_` |
-| Màn hình đầu, báo cáo, tự ghi, import | `manDau_`, `form_`, `luu_`, `baoCao_`, `chiPhi_` (đọc CAI_DAT), `nhom_`, `nhap_` |
+| Màn hình đầu, báo cáo, tự ghi, import | `manDau_`, `form_`, `luu_`, `baoCao_`, `chiPhi_` (đọc CAI_DAT), `chiPhiLSX_` (định mức, giờ cả LSX), `phutLam_` (phút làm thật, cùng quy tắc với `doanLam`, `chiaPhut` của trang: sửa một bên thì sửa cả hai), `nhom_`, `nhap_` |
 | Nghiệp vụ | `api(token, action, p)`: kiểm tra phiên rồi gọi hàm theo bảng `VIEC_` (action → hàm). Action không có trong bảng thì báo "Yêu cầu không hợp lệ." |
 
 | action | Tham số | Quyền | Trả về |
@@ -89,7 +89,7 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 | xoagiao | ids | quyền giao việc, đúng tổ | xoa |
 | form | ngay, moi (true: đọc lại sheet) | theolsx hoặc theoviec | viec, lsx, xong {lsx, viec}: tên các mục mình đã kết thúc trong ngày |
 | luu | ngay, kieu (`lsx`/`viec`), dong [{ten, bd, kt, loai}] | theolsx hoặc theoviec theo kieu | luu, trung, giao (tên việc đã được giao, không ghi), khac (tên dòng đã có nhưng khác giờ), chong [[số dòng, nội dung]], thieu |
-| data | view, tu, den | quyền ghi ở `view` | giao (GIAO_VIEC, `tg`: việc tự ghi), nv, tong; cp: chi phí một ngày công, chỉ trả cho Admin, Quản lý (0 là chưa nhập) |
+| data | view, tu, den | quyền ghi ở `view` | giao (GIAO_VIEC, `tg`: việc tự ghi), nv, tong; cp: chi phí một ngày công, chỉ trả cho Admin, Quản lý (0 là chưa nhập); với `dashboard` thêm gia (đơn giá giờ), lsx [{k, ten, dm, sp, co, phut}]: định mức và giờ cả LSX, cũng chỉ Admin, Quản lý |
 | nhom | | quyền import | msnv, ten của người được phép import |
 | nhap | kieu, dong [[số dòng, ngày, MSNV, giá trị, bắt đầu, kết thúc, loại giờ]], thu (true: chỉ kiểm tra) | quyền import và quyền của mục | luu hoặc moi, trung, khac (số dòng), chong, loi [[số dòng, lý do]] |
 | users | | Admin, Quản lý | danh sách tài khoản |
@@ -131,6 +131,7 @@ Tên hàm dưới đây nằm trong Java.html, chia khối theo màn hình, mỗ
 | Cột của file mẫu | Khai báo một lần ở `COT_G`, `COT_B`, `COT_K` (chung `COT_TIM`), `COT_KH`, `cotTuGhi`: tên, độ rộng, mức, ghi chú ngắn, cách điền, ví dụ. `MUC` là bốn mức và màu; `trangNhap` vẽ trang nhập, `trangHD` vẽ trang HUONG_DAN, `dongDau` tìm dòng tiêu đề khi đọc file |
 | Tổng quan | `range`, `group`, `report` (việc giao đã có giờ và việc tự ghi) |
 | Trạng thái, số giờ | `LOAI`, `TT`, `trangThai`, `daLam`, `doanLam`, `chiaPhut` (việc trùng giờ chia đều), `dem3` (ba chỉ số chính), `tienCong` (đổi phút ra tiền), `dong` (viết số tiền) |
+| Chi phí trên Dashboard | `khoiDM` (định mức, đã giao, đã hoàn thành), `gopLSX`, `theLSX`, `veLSX` trong `dash` (bảng theo LSX, nút ẩn nhớ ở `D.anLsx`), `nhanLech`, `mauLech` |
 | Dashboard theo tổ | `dash`, `o6`, `bangDG`, `xuatExcel`; bộ lọc ở `D` |
 | Giao việc | `giao`, `hopGiao`, `suaViec`, `hopExcel` (Import Excel: giao việc, bắt đầu việc, kết thúc việc), `MAU_G` (ba file mẫu), `nhapGiao`, `nhapBat`, `nhapKet`, `docGiao`, `docBat`, `docKet`, `docCot`, `xemFile`, `moHop`, `chanHop` (hàng nút cuối hộp), `hopNho` (hộp nhỏ có kiểm tra); trong `giao`: `duyet`, `veHuy`, `bamGio` (bấm giờ giúp); `trongNgay` (còn bấm giờ được không); bộ lọc ở `G`; giờ gợi ý ở `khungNhanh` |
 | Giờ còn lại | `gioNguoi`, `gioNhom`, `congGio`, `khoiGio`, `thanhNgay`, `doanDK` (cùng quy tắc với `doanDK_`), `manGio`, `daiGio`; khung giờ lấy từ máy chủ (`U.khung`), `KHUNG_CU` chỉ dùng khi Apps Script chưa cập nhật |
@@ -198,6 +199,11 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 - LSX tháng = LSX trong KE_HOACH các ngày của tháng gộp với DINH_MUC của tháng.
 - Đủ: mọi tổ trong kế hoạch đã có việc và giờ đã giao từ 93% đến 100% định mức. Trên 100% là Vượt định mức. Chưa có định mức thì chỉ xét các tổ. Chỉ tính việc giao trong tháng.
 - Admin, Quản lý thấy mọi tổ và số tiền; Leader chỉ thấy LSX, phần giao của tổ mình và số giờ, không thấy tiền.
+### Chi phí định mức và chi phí theo LSX (người dùng duyệt mẫu 29/12/2026)
+- Chỉ Admin, Quản lý thấy; đơn giá là dòng DON_GIA_GIO_DM của CAI_DAT, trống thì lấy chi phí ngày công chia 8. Thẻ Chi phí nhân công của đợt 18 giữ cách tính theo ngày công.
+- Theo bộ lọc: chi phí định mức = tổng giờ nhân sự × đơn giá; đã giao = giờ đã giao × đơn giá; đã hoàn thành = giờ của việc giao đã kết thúc × đơn giá.
+- LSX hiện khi có việc giao (không hủy) trong bộ lọc. Định mức = tổng TONG_DINH_MUC của LSX trong các tháng đang xem. Thực tế = giờ của việc đã kết thúc × đơn giá, tính cả LSX: mọi ngày của các tháng đó, mọi tổ, mọi loại giờ, gồm cả việc tự ghi.
+- Chênh lệch = thực tế trừ định mức: + đỏ là vượt, − xanh là dưới. LSX chưa có định mức vẫn hiện nhưng không cộng vào ba thẻ tiền; LSX mới có định mức một phần thì có nhãn "2/3 dòng".
 ### Sửa tay trên Google Sheets
 - Sửa, dán, thêm dòng ở GIAO_VIEC, KE_HOACH, DINH_MUC, CONG_VIEC, NHAN_SU thì trang đang mở tự tải lại trong khoảng một phút; bấm Làm mới để thấy ngay. Đang nhập dở thì chờ nhập xong.
 - GIAO_VIEC: trạng thái tính theo giờ (đủ hai giờ là Hoàn thành, chỉ có giờ bắt đầu là Đang làm). Muốn mở lại việc thì xóa KET_THUC. Chờ hủy, Đã hủy, Đã xóa ghi tay thì được giữ.
@@ -283,3 +289,4 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 - 28/12/2026 (đợt 17): khóa danh mục công việc trên app, chỉ thêm, sửa, xóa ở sheet CONG_VIEC; tiêu chí hoàn thành theo từng lần giao ở Giao việc, Sửa, import, Việc của tôi, hộp kết thúc, file Excel của Dashboard. Cột mới TIEU_CHI ở cuối GIAO_VIEC: phải chạy `nangCap` trước khi triển khai. Đổi Code.gs, Css, Java.
 - 28/12/2026 (đợt 18): chi phí nhân công ở Dashboard, Thống kê và file Excel, chỉ Admin, Quản lý. Sheet mới CAI_DAT: chạy `nangCap` rồi nhập ô B2. Đổi Code.gs, Css, Java.
 - 29/12/2026 (đợt 19): giờ còn lại theo tổ và từng người; LSX theo tháng; sheet DINH_MUC và import định mức; bảng LSX theo tổ; Dashboard thêm tổng giờ, đã giao, còn lại, hiệu suất giao việc. Phải chạy `nangCap` (tạo DINH_MUC, thêm dòng DON_GIA_GIO_DM ở CAI_DAT). Đổi Code.gs, Css, Java.
+- 29/12/2026 (đợt 20): Dashboard thêm khối chi phí định mức, đã giao, đã hoàn thành và khối chi phí nhân công theo LSX, có chênh lệch, nút ẩn bảng. Không đổi cột Sheet, không cần chạy `nangCap`. Đổi Code.gs, Css, Java.
