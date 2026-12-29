@@ -46,6 +46,28 @@ Có cột mới TIEU_CHI ở cuối sheet GIAO_VIEC (cột W), nên **phải ch�
 
 Quay lại bản cũ thì giữ nguyên cột TIEU_CHI, bản cũ không dùng tới nên vẫn chạy.
 
+## Đợt 18: chi phí nhân công
+Có sheet mới CAI_DAT. Không đổi cột của các sheet khác.
+1. **Apps Script:** dán lại `Code.gs`, `Css`, `Java`, bấm Ctrl+S.
+2. Chọn hàm `nangCap`, bấm **Chạy**. Nhật ký ghi "CAI_DAT: vừa tạo" là được.
+3. Trên Google Sheets, mở sheet CAI_DAT, nhập chi phí một ngày công 8 giờ vào ô **B2**. Không ghi số này vào file mã, vì repo GitHub đang công khai.
+4. Triển khai phiên bản mới như mục B.
+5. **GitHub sau cùng:** kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
+6. Tải lại web bằng Ctrl+F5, đăng nhập bằng Admin hoặc Quản lý để xem.
+
+## Đợt 19: giờ còn lại, LSX tháng, định mức
+Bản này gồm cả đợt 18. Có sheet mới DINH_MUC, nên **phải chạy `nangCap`**. Làm đúng thứ tự:
+1. Tạo một bản sao Google Sheets.
+2. **Apps Script:** dán lại `Code.gs`, `Css`, `Java`, bấm Ctrl+S.
+3. Chọn hàm `nangCap`, bấm **Chạy**. Nhật ký ghi "DINH_MUC: vừa tạo" là được. Chạy lại không sao, sheet Data_Kế hoạch không bị đụng tới.
+4. Sheet CAI_DAT: ô **B2** là chi phí một ngày công 8 giờ (bỏ qua nếu đã nhập). Dòng **DON_GIA_GIO_DM** là số đồng một giờ dùng để đổi định mức ra giờ: nhập đúng đơn giá đang dùng ở Data_Kế hoạch. Để trống thì app lấy B2 chia 8.
+5. Sheet DINH_MUC: chép cột A đến J của Data_Kế hoạch, dán vào A2 bằng **Ctrl+Shift+V** (chỉ dán giá trị). Cột K (TO) ghi tên tổ, nhiều tổ cách nhau dấu phẩy; để trống thì lấy tổ ở KE_HOACH. Hoặc sau khi triển khai, vào Kế hoạch, thẻ "LSX theo tháng, định mức", tải file mẫu rồi import.
+6. Triển khai phiên bản mới như mục B.
+7. **GitHub sau cùng:** kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần. Không ghi đơn giá vào các file này.
+8. Tải lại web bằng Ctrl+F5.
+
+Quay lại bản cũ thì giữ nguyên sheet DINH_MUC và CAI_DAT, bản cũ vẫn chạy.
+
 ## A. Đưa lên GitHub
 1. Mở file trong repo, bấm biểu tượng bút chì. Hoặc dùng **Add file → Upload files** như trên.
 2. **Ctrl+A** rồi dán nội dung mới, bấm **Commit changes** vào `main`.
