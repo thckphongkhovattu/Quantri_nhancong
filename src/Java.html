@@ -116,15 +116,35 @@ const hoi = (tieuDe, o, nut) =>
     i?.focus();
     i?.select();
   });
-/** Phân trang tại trình duyệt. cat(): phần của trang t; nutTrang(): thanh chuyển trang, trống nếu chỉ có một trang. */
-const soTrang = (n, moi) => Math.max(1, Math.ceil(n / moi)),
-  cat = (a, t, moi) => a.slice((t - 1) * moi, t * moi);
-const nutTrang = (n, t, moi, ten) =>
-  n <= moi
-    ? ''
-    : `<div class="trang" role="group" aria-label="Phân trang ${ten}"><span>${(t - 1) * moi + 1}–${Math.min(n, t * moi)} trong ${n.toLocaleString('vi-VN')}</span><button type="button" data-t="${t - 1}" ${t <= 1 ? 'disabled' : ''}>Trước</button><span aria-current="page">Trang ${t}/${soTrang(n, moi)}</span><button type="button" data-t="${t + 1}" ${t >= soTrang(n, moi) ? 'disabled' : ''}>Sau</button></div>`;
-/** Gắn nút chuyển trang trong ô o; giữ con trỏ bàn phím ở nút vừa bấm. */
-const bamTrang = (o, ve) =>
+/** Số dòng mỗi trang do người dùng chọn, nhớ trên máy riêng cho từng bảng. ten: tên bảng truyền vào cat, soTrang, nutTrang. */
+const SO_DONG = [25, 50, 100, 200, 500, 1000];
+const DA_CHON = 'mục đã chọn'; // bảng nhập giờ ở Theo LSX, Theo công việc
+let chonDong = {};
+try {
+  chonDong = JSON.parse(localStorage.getItem('sodong')) || {};
+} catch {}
+const soDong = ten => (SO_DONG.includes(chonDong[ten]) ? chonDong[ten] : SO_DONG[0]);
+const datSoDong = (ten, n) => {
+  chonDong = { ...chonDong, [ten]: n };
+  try {
+    localStorage.setItem('sodong', JSON.stringify(chonDong));
+  } catch {}
+};
+/** Phân trang tại trình duyệt. cat(): phần của trang t; nutTrang(): ô chọn số dòng và nút chuyển trang, trống nếu danh sách không quá mức nhỏ nhất. */
+const soTrang = (n, ten) => Math.max(1, Math.ceil(n / soDong(ten))),
+  cat = (a, t, ten) => a.slice((t - 1) * soDong(ten), t * soDong(ten));
+const nutTrang = (n, t, ten) => {
+  if (n <= SO_DONG[0]) return '';
+  const moi = soDong(ten),
+    cuoi = soTrang(n, ten),
+    so = x => x.toLocaleString('vi-VN');
+  return `<div class="trang" role="group" aria-label="Phân trang ${esc(ten)}"><span>${so((t - 1) * moi + 1)}–${so(Math.min(n, t * moi))} trong ${so(n)}</span><label>Mỗi trang <select data-sd="${esc(ten)}" data-dau="${(t - 1) * moi}">${luaChon(
+    SO_DONG.map(x => [x, `${so(x)} dòng`]),
+    moi
+  )}</select></label>${cuoi > 1 ? `<button type="button" data-t="${t - 1}" ${t <= 1 ? 'disabled' : ''}>Trước</button><span aria-current="page">Trang ${so(t)}/${so(cuoi)}</span><button type="button" data-t="${t + 1}" ${t >= cuoi ? 'disabled' : ''}>Sau</button>` : ''}</div>`;
+};
+/** Gắn nút chuyển trang, ô chọn số dòng trong ô o; giữ con trỏ bàn phím ở chỗ vừa bấm. Đổi số dòng thì mở trang có dòng đầu đang xem. */
+const bamTrang = (o, ve) => {
   o.querySelectorAll('.trang [data-t]').forEach(
     (b, i) =>
       (b.onclick = () => {
@@ -133,9 +153,17 @@ const bamTrang = (o, ve) =>
         (c[i]?.disabled ? c[1 - i] : c[i])?.focus();
       })
   );
+  const s = o.querySelector('.trang [data-sd]');
+  if (!s) return;
+  s.onchange = () => {
+    datSoDong(s.dataset.sd, +s.value);
+    ve(Math.floor(s.dataset.dau / s.value) + 1);
+    o.querySelector('.trang [data-sd]')?.focus({ preventScroll: true });
+  };
+};
 /** Bảng có phân trang trong ô o. */
 function bang(o, dau, ds, dong, ten, t = 1) {
-  o.innerHTML = `<div class="tb"><table><thead><tr>${dau.map(([x, c]) => `<th${c ? ` class="${c}"` : ''}>${x}</th>`).join('')}</tr></thead><tbody>${cat(ds, t, 20).map(dong).join('')}</tbody></table></div>${nutTrang(ds.length, t, 20, ten)}`;
+  o.innerHTML = `<div class="tb"><table><thead><tr>${dau.map(([x, c]) => `<th${c ? ` class="${c}"` : ''}>${x}</th>`).join('')}</tr></thead><tbody>${cat(ds, t, ten).map(dong).join('')}</tbody></table></div>${nutTrang(ds.length, t, ten)}`;
   bamTrang(o, x => bang(o, dau, ds, dong, ten, x));
 }
 /* ---- Lọc theo cột, dùng chung cho mọi bảng và lưới. Bảng khai báo cột: {k, ten, nhan (tên đủ khi ten chưa rõ), so (canh phải), v: x => chữ hoặc mảng chữ, s: x => số để xếp thứ tự}.
@@ -1069,6 +1097,7 @@ function manNhap(kieu, ngay, all, xong = []) {
   let khop = all,
     shown = all,
     tLuoi = 1,
+    tenLuoi = `${c.ten} để chọn`,
     tChon = 1,
     hienLoi = false;
   $('section').innerHTML =
@@ -1089,15 +1118,15 @@ function manNhap(kieu, ngay, all, xong = []) {
     const loc = locCot(bl, cot, khop);
     $('#lcn').innerHTML = all.length ? hangLoc(bl, cot) + nhacLoc(bl, cot) : '';
     shown = NHAP.het ? loc : loc.filter(x => !het.has(x.ten) || sel.has(x.ten));
-    tLuoi = Math.min(t, soTrang(shown.length, 40));
+    tLuoi = Math.min(t, soTrang(shown.length, tenLuoi));
     $('#ax').innerHTML = nutAn(loc.filter(x => het.has(x.ten)).length, NHAP.het, c.ten);
     $('#luoi').innerHTML = shown.length
-      ? `<div id="grid" class="board">${cat(shown, tLuoi, 40)
+      ? `<div id="grid" class="board">${cat(shown, tLuoi, tenLuoi)
           .map(
             x =>
               `<button type="button" data-l="${esc(x.ten)}" aria-pressed="${sel.has(x.ten)}"><b>${esc(x.ten)}</b><small>${esc(x.moTa)}</small>${kieu === 'lsx' ? nhanSo(x.ten) : ''}${het.has(x.ten) ? ' <span class="lan het">Đã kết thúc</span>' : ''}</button>`
           )
-          .join('')}</div>${nutTrang(shown.length, tLuoi, 40, c.ten)}`
+          .join('')}</div>${nutTrang(shown.length, tLuoi, tenLuoi)}`
       : `<p class="trong">${loc.length ? `Bạn đã kết thúc hết ${c.ten} ở đây.` : all.length ? `Không có ${c.ten} khớp.` : c.trong}</p>`;
     bamTrang($('#luoi'), luoi);
     dem();
@@ -1148,20 +1177,20 @@ function manNhap(kieu, ngay, all, xong = []) {
   };
   const chon = (t = tChon) => {
     const ds = [...sel];
-    tChon = Math.min(t, soTrang(ds.length, 20));
+    tChon = Math.min(t, soTrang(ds.length, DA_CHON));
     if (!ds.length) $('#chon').innerHTML = `<p class="trong">Chọn ${c.ten} ở danh sách trên để nhập giờ.</p>`;
     else {
       $('#chon').innerHTML =
         `<div class="tb"><table><thead><tr><th>${kieu === 'lsx' ? 'LSX' : 'Công việc'}</th><th>Loại giờ</th><th>Bắt đầu</th><th>Kết thúc</th><th>Thời lượng</th><th><span class="phu">Bỏ</span></th></tr></thead><tbody>${cat(
           ds,
           tChon,
-          20
+          DA_CHON
         )
           .map(
             ([k, v]) =>
               `<tr data-c="${esc(k)}"><td><b>${esc(k)}</b></td><td><select data-lg aria-label="Loại giờ ${esc(k)}">${chonLoai(v.loai)}</select></td>${['bd', 'kt'].map(g => `<td><input class="gio" data-g="${g}" inputmode="numeric" placeholder="${g === 'bd' ? '07:30' : '09:00'}" value="${esc(v[g])}" aria-label="Giờ ${g === 'bd' ? 'bắt đầu' : 'kết thúc'} ${esc(k)}"><button type="button" class="bam ${g}" data-b="${g}" title="Lấy giờ hiện tại" aria-label="Lấy giờ hiện tại làm giờ ${g === 'bd' ? 'bắt đầu' : 'kết thúc'} ${esc(k)}">${g === 'bd' ? ICB : ICK}</button></td>`).join('')}<td><span class="kq"></span></td><td><button data-x aria-label="Bỏ chọn ${esc(k)}">×</button></td></tr>`
           )
-          .join('')}</tbody></table></div>${nutTrang(ds.length, tChon, 20, 'mục đã chọn')}`;
+          .join('')}</tbody></table></div>${nutTrang(ds.length, tChon, DA_CHON)}`;
       bamTrang($('#chon'), chon);
     }
     ghiChu();
@@ -1176,7 +1205,7 @@ function manNhap(kieu, ngay, all, xong = []) {
     const l = b.dataset.l;
     sel.has(l) ? sel.delete(l) : them(l);
     b.setAttribute('aria-pressed', sel.has(l));
-    chon(sel.has(l) ? soTrang(sel.size, 20) : tChon);
+    chon(sel.has(l) ? soTrang(sel.size, DA_CHON) : tChon);
   };
   $('#chon').onclick = e => {
     const n = e.target.closest('[data-b]');
@@ -1276,7 +1305,7 @@ function manNhap(kieu, ngay, all, xong = []) {
       i = ds.findIndex(([, v]) => loiGio(v.bd, v.kt));
     if (i >= 0) {
       hienLoi = true;
-      chon(Math.floor(i / 20) + 1);
+      chon(Math.floor(i / soDong(DA_CHON)) + 1);
       const [k, v] = ds[i],
         o = [...document.querySelectorAll('#chon tr[data-c]')].find(x => x.dataset.c === k);
       o.querySelector(`[data-g=${gioDung(v.bd) ? 'kt' : 'bd'}]`).focus();
@@ -1643,26 +1672,58 @@ function theLSX(ds) {
       `<div class="box o6 klsx${lop}" style="--c:${mau}"><i>${ic(i)}</i><div><b>${v}</b>${phu ? `<small class="phu">${phu}</small>` : ''}<span>${ten}</span></div></div>`;
   return `<div class="kp4 kplsx">${the('lsx', '#265be7', ds.length, 'LSX được giao', `${co.length} có định mức`)}${the('viec', '#03529d', dong(dm), 'Chi phí định mức LSX (đồng)')}${the('tien', '#d97706', dong(tt), 'Chi phí thực tế LSX (đồng)')}${the(n > 0 ? 'tre' : 'ok', dm ? mauLech(n) : '#56657d', dm ? coDau(n) : '–', 'Chênh lệch (đồng)', dm && n ? `${n > 0 ? 'vượt' : 'dưới'} ${((Math.abs(n) / dm) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%` : '', ' noi')}</div>`;
 }
+/** Hàng ô chỉ số: ds [[icon, màu, số, nhãn]]; lop: lớp chia cột. */
+const oSo = (ds, lop = '') =>
+  `<div class="kp6 ${lop}">${ds
+    .map(
+      ([i, c, v, t]) =>
+        `<div class="box o6" style="--c:${c}"><i>${ic(i)}</i><div><b>${v.toLocaleString('vi-VN')}</b><span>${t}</span></div></div>`
+    )
+    .join('')}</div>`;
 const o6 = k =>
-  `<div class="kp6">${[
+  oSo([
     ['giao', '#03529d', k.giao, 'Việc giao'],
     ['ok', '#00796b', k.xong, 'Việc hoàn thành'],
     ['lam', '#265be7', k.dang, 'Đang làm'],
     ['tre', '#c62828', k.tre, 'Quá hạn'],
     ['gio', '#0284c7', so1(k.ht), 'Giờ hoàn thành'],
     ['cong', '#b86e00', so1(k.tong), 'Thời gian tổng (giờ)']
-  ]
-    .map(
-      ([i, c, v, t]) =>
-        `<div class="box o6" style="--c:${c}"><i>${ic(i)}</i><div><b>${v.toLocaleString('vi-VN')}</b><span>${t}</span></div></div>`
-    )
-    .join('')}</div>`;
+  ]);
+/**
+ * Nút loại trừ Quản lý, Admin, Leader, dùng chung cho Dashboard và Giờ còn lại, nhớ trên máy.
+ * Code.gs bản cũ không gửi `ql` thì không hiện nút và không loại ai.
+ */
+const boQL = v => {
+  try {
+    if (v === undefined) return localStorage.getItem('boql') === '1';
+    localStorage.setItem('boql', v ? '1' : '');
+  } catch {
+    if (v === undefined) return !!D.boQL;
+  }
+  D.boQL = v;
+};
+const dangBoQL = nv => boQL() && nv.some(x => x.ql);
+const locQL = nv => (dangBoQL(nv) ? nv.filter(x => !x.ql) : nv);
+const KHONG_QL = 'không tính Quản lý, Admin, Leader';
+const nutQL = nv =>
+  nv.some(x => x.ql)
+    ? `<label class="bql"><input type="checkbox" role="switch" class="sw" id="bql" ${boQL() ? 'checked' : ''}><span>Loại trừ Quản lý, Admin, Leader</span></label>`
+    : '';
+const bamQL = ve => {
+  const o = $('#bql');
+  if (o)
+    o.onchange = () => {
+      boQL(o.checked);
+      ve();
+      $('#bql')?.focus({ preventScroll: true });
+    };
+};
 const luaChon = (ds, v) =>
   ds.map(([g, t]) => `<option value="${esc(g)}" ${String(g) === String(v) ? 'selected' : ''}>${esc(t)}</option>`).join('');
 const chonO = (id, nhan, ds, v) => `<label>${nhan} <select id="${id}">${luaChon(ds, v)}</select></label>`;
 /** Bảng cố định hàng tiêu đề và cột đầu, có phân trang. */
 function bangDG(o, dau, ds, dong, ten, rong, cuoi = '', t = 1) {
-  o.innerHTML = `<div class="dg" style="--w:${rong}px" tabindex="0" role="region" aria-label="Bảng ${ten}"><table><thead>${dau}</thead><tbody>${cat(ds, t, 20).map(dong).join('')}${cuoi}</tbody></table></div>${nutTrang(ds.length, t, 20, ten)}`;
+  o.innerHTML = `<div class="dg" style="--w:${rong}px" tabindex="0" role="region" aria-label="Bảng ${ten}"><table><thead>${dau}</thead><tbody>${cat(ds, t, ten).map(dong).join('')}${cuoi}</tbody></table></div>${nutTrang(ds.length, t, ten)}`;
   bamTrang(o, x => bangDG(o, dau, ds, dong, ten, rong, cuoi, x));
 }
 const tenTo = t => (/^tổ(\s|$)/i.test(t.normalize('NFC')) ? t : 'tổ ' + t); // tránh lặp "tổ Tổ 1"
@@ -1825,7 +1886,7 @@ const nhanGiao = (r, ngay, k) => {
 /** Dải nhắc trên thẻ Việc trong ngày: mỗi tổ còn bao nhiêu giờ chưa giao. */
 function daiGio(r, ngay) {
   const ma = maTo(r.cacTo || r.nv.map(x => x.to).filter(Boolean)),
-    tat = gioNhom(r.list, r.nv, [ngay]),
+    tat = gioNhom(r.list, locQL(r.nv), [ngay]),
     to = [...new Map(r.nv.map(x => [chuanTo(x.to), x.to])).entries()].filter(([k]) => !G.to || G.to === (k || '-'));
   const ds = to
     .map(([k, t]) => [k, t, congGio(tat.filter(o => chuanTo(o.x.to) === k))])
@@ -1837,7 +1898,7 @@ function daiGio(r, ngay) {
       ([k, t, g]) =>
         `<button data-xemgio="${esc(k || '-')}" style="--c:${mauHS(g.hs)}" title="Xem giờ còn lại của ${esc(t ? tenTo(t) : KHONG_TO)}">${t ? theTo(ma(t)) : ''}<span><b>${so1(g.con)} giờ</b> <small>${g.chua ? g.chua + ' người chưa có việc' : 'đã giao ' + g.hs + '%'}</small></span></button>`
     )
-    .join('')}</div>`;
+    .join('')}${dangBoQL(r.nv) ? `<small>${KHONG_QL[0].toUpperCase() + KHONG_QL.slice(1)}</small>` : ''}</div>`;
 }
 /** Thẻ Giờ còn lại: theo tổ, rồi từng người với các khoảng giờ trống và nút giao thêm. */
 function manGio(r, ngay) {
@@ -1847,7 +1908,7 @@ function manGio(r, ngay) {
     homNay = ngay === U.homNay;
   if (!cacTo.has(G.to)) G.to = '';
   $('section').innerHTML =
-    `<div class="ap">${tabGiao()}<div class="box loc"><label>Ngày <input type="date" id="d" value="${ngay}"></label>${cacTo.size > 1 ? chonO('gto', 'Tổ', [['', 'Tất cả'], ...[...cacTo].sort((a, b) => (a[0] === '-') - (b[0] === '-') || xepChu.compare(a[1], b[1]))], G.to) : ''}<input type="search" id="gtim" aria-label="Tìm người" placeholder="Tìm tên, MSNV" value="${esc(G.timNV)}"></div><div id="gthan" class="ap"></div></div>`;
+    `<div class="ap">${tabGiao()}<div class="box loc"><label>Ngày <input type="date" id="d" value="${ngay}"></label>${cacTo.size > 1 ? chonO('gto', 'Tổ', [['', 'Tất cả'], ...[...cacTo].sort((a, b) => (a[0] === '-') - (b[0] === '-') || xepChu.compare(a[1], b[1]))], G.to) : ''}<input type="search" id="gtim" aria-label="Tìm người" placeholder="Tìm tên, MSNV" value="${esc(G.timNV)}">${nutQL(r.nv)}</div><div id="gthan"class="ap"></div></div>`;
   bamTabGiao();
   const COT = [
     { k: 'ten', ten: 'Nhân viên', v: o => `${o.x.ten} ${o.x.msnv}` },
@@ -1857,7 +1918,7 @@ function manGio(r, ngay) {
     { k: 'con', ten: 'Còn lại', so: 1, v: o => so1(o.con) + ' giờ', s: o => o.con }
   ];
   const ve = (t = 1) => {
-    const tat = gioNhom(r.list, r.nv, [ngay]),
+    const tat = gioNhom(r.list, locQL(r.nv), [ngay]),
       cua = tat.filter(o => !G.to || khoa(o.x) === G.to),
       k = congGio(cua);
     const the = [...cacTo]
@@ -1943,6 +2004,7 @@ function manGio(r, ngay) {
     G.timNV = e.target.value;
     ve();
   };
+  bamQL(() => ve());
   ve();
 }
 /** Ba số giờ và thanh hiệu suất giao việc, dùng ở thẻ tổ của Dashboard và Giờ còn lại. */
@@ -2031,7 +2093,7 @@ async function canDoi(giu) {
       .join('');
     const thu = { chua: 0, thieu: 1, vuot: 2, du: 3 };
     ds = khop.filter(nhom[CD.loc]).sort((a, b) => thu[a.s] - thu[b.s] || xepChu.compare(a.lsx, b.lsx));
-    CD.trang = Math.min(t, soTrang(ds.length, 20));
+    CD.trang = Math.min(t, soTrang(ds.length, 'LSX theo tổ'));
     // Chỉ hiện cột của tổ có liên quan đến các LSX đang hiện
     const cot = gocTo.filter(
         t => (!CD.to || chuanTo(t) === CD.to) && ds.some(x => coTo(toCuaLSX(x), t) || coTo(x.giao.map(g => g.to), t))
@@ -2051,14 +2113,14 @@ async function canDoi(giu) {
           ? `<td class="oto"><span class="mto vien" style="--c:${m.mau}" title="${esc(tenTo(t))}: có trong kế hoạch, chưa giao việc">Chưa</span></td>`
           : '<td class="oto phu">–</td>';
     };
-    o.innerHTML = `${cot.length ? chuGiaiTo(cot, ma) : ''}<div class="dg cdg" style="--w:${560 + cot.length * 62}px" tabindex="0" role="region" aria-label="Bảng LSX theo tổ"><table><thead><tr><th class="c1">LSX</th><th>Tình trạng</th>${cot.map(t => `<th class="oto">${theTo(ma(t))}</th>`).join('')}<th class="so">Đã giao</th><th class="so">Định mức</th><th>So với định mức</th><th class="cz">Thao tác</th></tr></thead><tbody>${cat(ds, CD.trang, 20)
+    o.innerHTML = `${cot.length ? chuGiaiTo(cot, ma) : ''}<div class="dg cdg" style="--w:${560 + cot.length * 62}px" tabindex="0" role="region" aria-label="Bảng LSX theo tổ"><table><thead><tr><th class="c1">LSX</th><th>Tình trạng</th>${cot.map(t => `<th class="oto">${theTo(ma(t))}</th>`).join('')}<th class="so">Đã giao</th><th class="so">Định mức</th><th>So với định mức</th><th class="cz">Thao tác</th></tr></thead><tbody>${cat(ds, CD.trang, 'LSX theo tổ')
       .map(
         x =>
           `<tr><th class="c1" scope="row">${esc(x.lsx)}${x.moTa ? `<small class="mtl">${esc(x.moTa)}</small>` : ''}</th><td>${pilCD(x.s)}</td>${cot.map(t => oTo(x, t)).join('')}<td class="so">${so1(x.phut)} giờ</td><td class="so">${x.dm === null ? '<span class="phu">Chưa có</span>' : so1(x.dm) + ' giờ'}</td><td>${tiLeDM(x)}</td><td class="cz"><button class="nho" data-xemcd title="Xem chi tiết theo tổ" aria-label="Xem chi tiết ${esc(x.lsx)} theo tổ">${ic('mat')}</button>${U.coGiao && gdg ? `<button class="nho ok" data-giaocd title="Giao việc" aria-label="Giao việc cho ${esc(x.lsx)}">${ic('cong1')}</button>` : ''}</td></tr>`
       )
-      .join('')}</tbody></table></div>${nutTrang(ds.length, CD.trang, 20, 'LSX')}<p class="phu gkt">Số trong ô của tổ là giờ dự kiến đã giao trong tháng. "Chưa": tổ có trong kế hoạch mà chưa được giao. Đủ là mọi tổ trong kế hoạch đã có việc và giờ đã giao từ ${Math.round(U.hieuSuat * 100)}% đến 100% định mức; LSX chưa có định mức thì chỉ xét các tổ.</p>`;
+      .join('')}</tbody></table></div>${nutTrang(ds.length, CD.trang, 'LSX theo tổ')}<p class="phu gkt">Số trong ô của tổ là giờ dự kiến đã giao trong tháng. "Chưa": tổ có trong kế hoạch mà chưa được giao. Đủ là mọi tổ trong kế hoạch đã có việc và giờ đã giao từ ${Math.round(U.hieuSuat * 100)}% đến 100% định mức; LSX chưa có định mức thì chỉ xét các tổ.</p>`;
     bamTrang(o, ve);
-    o.querySelectorAll('tbody tr').forEach((tr, i) => (tr.dataset.i = (CD.trang - 1) * 20 + i));
+    o.querySelectorAll('tbody tr').forEach((tr, i) => (tr.dataset.i = (CD.trang - 1) * soDong('LSX theo tổ') + i));
   };
   /** Ngày để giao việc từ màn hình này: phải nằm trong tháng đang xem. Tháng đã qua thì trống. */
   const ngayGiaoCD = () => {
@@ -2153,7 +2215,7 @@ function hopCanDoi(x, r, ma) {
 }
 
 /* ---- Dashboard theo tổ ---- */
-const D = { to: '', loai: '', bang: 'to', anLsx: false };
+const D = { to: '', loai: '', bang: 'to', anLsx: false, boQL: false };
 async function dash(giu) {
   MOI = false;
   F = F || locMoi();
@@ -2179,7 +2241,10 @@ async function dash(giu) {
   );
   if (D.to && !cacTo.includes(D.to)) D.to = '';
   const ve = () => {
-    const ds = het.filter(x => (!D.to || x.nhom === D.to) && (D.loai === '' || x.loai === +D.loai)),
+    const an = dangBoQL(r.nv),
+      nvTinh = locQL(r.nv), // mọi con số bên dưới chỉ tính nvTinh và viecTinh
+      viecTinh = an ? het.filter(x => !nv.get(x.msnv)?.ql) : het;
+    const ds = viecTinh.filter(x => (!D.to || x.nhom === D.to) && (D.loai === '' || x.loai === +D.loai)),
       k = dem3(ds),
       tg = ds.filter(x => x.tg);
     const loaiCo = ds.some(x => x.loai === 3) ? [0, 1, 2, 3] : [0, 1, 2],
@@ -2190,28 +2255,37 @@ async function dash(giu) {
     const hetNgay = q.tu > U.homNay || q.den < U.homNay ? q.den : U.homNay,
       cacNgay = [];
     for (let d = q.tu; d <= hetNgay && cacNgay.length < 400; d = congNgay(d, 1)) cacNgay.push(d);
+    const nguoi = nvTinh.filter(x => x.active && (!D.to || chuan(x.to || KHONG_TO) === D.to)),
+      coViec = new Set(ds.filter(x => !x.tg && x.s !== 'huy').map(x => x.msnv)),
+      demNguoi = t => {
+        const a = t ? nguoi.filter(x => chuan(x.to || KHONG_TO) === t) : nguoi,
+          giao = a.filter(x => coViec.has(x.msnv)).length;
+        return { tong: a.length, giao, con: a.length - giao };
+      },
+      ns = demNguoi();
     const gio = gioNhom(
-        het,
-        r.nv.filter(x => x.active && (!D.to || chuan(x.to || KHONG_TO) === D.to)),
+        viecTinh,
+        nguoi,
         cacNgay,
         D.loai
       ),
       gioTo = t => congGio(gio.filter(o => chuan(o.x.to || KHONG_TO) === t)),
       gioTat = congGio(gio);
-    const the = D.to ? [D.to] : cacTo,
-      soNguoi = t => r.nv.filter(x => x.active && chuan(x.to || KHONG_TO) === t).length;
+    // Tổ chỉ có người bị loại trừ thì không còn thẻ
+    const the = D.to ? [D.to] : an ? cacTo.filter(t => demNguoi(t).tong || viecTinh.some(x => x.nhom === t)) : cacTo;
     const cacThe = () =>
       `<div class="t3">${the
         .map(ten => {
           const a = ds.filter(x => x.nhom === ten),
             k = dem3(a),
+            n = demNguoi(ten),
             p = k.giao ? Math.round((k.xong / k.giao) * 100) : 0,
             tt = k.tre
               ? ['#c62828', k.tre + ' việc quá hạn', 'tre']
               : k.giao
                 ? ['#00796b', 'Đúng tiến độ', 'ok']
                 : ['#56657d', 'Chưa giao việc', 'gio'];
-          return `<div class="box the" style="--c:${tt[0]}"><div class="dau"><h4>${esc(ten)} <span class="phu">${soNguoi(ten)} người</span></h4><span class="pil">${ic(tt[2])}${tt[1]}</span></div>
+          return `<div class="box the" style="--c:${tt[0]}"><div class="dau"><h4>${esc(ten)} <span class="phu">${n.tong} người</span> <span class="hnsu"><span class="nsu" title="Nhân sự đã được giao việc">Đã giao <b>${n.giao}</b></span> <span class="nsu con" title="Nhân sự chưa được giao việc">Còn lại <b>${n.con}</b></span></span></h4><span class="pil">${ic(tt[2])}${tt[1]}</span></div>
         <div class="giua"><div class="vong" style="--p:${p}%"><div><b>${p}%</b><small>việc xong</small></div></div><dl><div><dt>Việc giao</dt><dd>${k.giao}</dd></div><div><dt>Giờ hoàn thành</dt><dd>${so1(k.ht)}</dd></div><div><dt>Thời gian tổng</dt><dd>${so1(k.tong)}</dd></div>${cp ? `<div><dt>Chi phí (đồng)</dt><dd>${dong(tienCong(k.tong, cp))}</dd></div>` : ''}</dl></div>
         <div class="thanh">${
           k.tong
@@ -2246,16 +2320,23 @@ async function dash(giu) {
           .map(i => `<div><dt><s style="--c:${mauLoai(i)}"></s>${tenLoai(i)}</dt><dd>${dong(tienCong(theoLoai(ds, i), cp))}</dd></div>`)
           .join(
             ''
-          )}<div><dt>Số ngày công</dt><dd>${(k.tong / NGAY_CONG).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}</dd></div></dl><p class="phu">Thời gian tổng chia 8 giờ, nhân ${dong(cp)} đồng một ngày công. Chỉ Admin, Quản lý thấy.</p></div>`
+          )}<div><dt>Số ngày công</dt><dd>${(k.tong / NGAY_CONG).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}</dd></div></dl>${nutQL(r.nv)}<p class="phu">Thời gian tổng chia 8 giờ, nhân ${dong(cp)} đồng một ngày công. Chỉ Admin, Quản lý thấy.</p></div>`
       : r.cp === 0
         ? '<div class="box cpnc"><p class="phu">Chưa có chi phí nhân công. Nhập chi phí một ngày công 8 giờ vào ô B2 của sheet CAI_DAT trên Google Sheets, rồi bấm Làm mới.</p></div>'
         : '';
-    const cacLsx = r.gia ? gopLSX(ds, r.lsx, r.gia) : [],
-      pham = `${q.tu === q.den ? vn(q.tu) : `${vn(q.tu)} đến ${vn(q.den)}`}, ${D.to ? esc(tenTo(D.to)) : 'tất cả tổ'}`,
+    const cacLsx = r.gia ? gopLSX(ds, an ? r.lsx.map(o => ({ ...o, phut: o.phutNV })) : r.lsx, r.gia) : [],
+      pham = `${q.tu === q.den ? vn(q.tu) : `${vn(q.tu)} đến ${vn(q.den)}`}, ${D.to ? esc(tenTo(D.to)) : 'tất cả tổ'}${an ? ', ' + KHONG_QL : ''}`,
       khoiTien = r.gia
-        ? `${khoiDM(gioTat.tong, gioTat.giao, k.ht, r.gia, pham)}${theLSX(cacLsx)}<div class="box blsx"><div class="hd"><h4>Chi phí nhân công theo LSX (đồng)</h4><span class="anh"><span class="phu">Vượt nhiều nhất xếp trước</span><button id="anlsx" aria-controls="blsx"></button></span></div><div id="blsx"><div id="blsxc"></div><div id="blsxb"></div></div></div>`
+        ? `${khoiDM(gioTat.tong, gioTat.giao, k.ht, r.gia, pham)}${theLSX(cacLsx)}<div class="box blsx"><div class="hd"><h4>Chi phí nhân công theo LSX (đồng)</h4><span class="anh"><span class="phu">${an ? 'Giờ thực tế ' + KHONG_QL : 'Vượt nhiều nhất xếp trước'}</span><button id="anlsx" aria-controls="blsx"></button></span></div><div id="blsx"><div id="blsxc"></div><div id="blsxb"></div></div></div>`
         : ''; // chưa có đơn giá giờ cũng là chưa có chi phí ngày công: ô trên đã nhắc nhập CAI_DAT
-    $('#than').innerHTML = `${o6(k)}${oChiPhi}${khoiTien}<div class="box gtat">${khoiGio(gioTat)}<p class="phu">${cauHS()} Tính cho người đang hoạt động, không tính Chủ nhật nếu không có việc. Còn lại là giờ chưa được chia việc.</p></div><div id="cacto">${cacThe()}</div>
+    $('#than').innerHTML = `${o6(k)}<div class="hns">${oSo(
+      [
+        ['nguoi', '#03529d', ns.tong, 'Tổng nhân sự'],
+        ['ok', '#00796b', ns.giao, 'Nhân sự đã được giao việc'],
+        ['gio', '#b86e00', ns.con, 'Nhân sự chưa được giao việc']
+      ],
+      'kp3'
+    )}${cp ? '' : nutQL(r.nv)}</div>${oChiPhi}${khoiTien}<div class="box gtat">${khoiGio(gioTat)}<p class="phu">${cauHS()} Tính cho người đang hoạt động${an ? ', ' + KHONG_QL : ''}, không tính Chủ nhật nếu không có việc. Còn lại là giờ chưa được chia việc.</p></div><div id="cacto">${cacThe()}</div>
     <div class="t21"><div class="box"><div class="hd"><h4>Thời gian tổng theo ${thang ? 'tháng' : 'ngày'} (giờ)</h4>${chuGiai(loaiCo.map(i => [tenLoai(i), mauLoai(i)]))}</div>
       ${
         k.tong
@@ -2337,7 +2418,7 @@ async function dash(giu) {
         ? the.map(t => [t, '', ds.filter(x => x.nhom === t)])
         : [
             ...new Set([
-              ...r.nv.filter(x => x.active && (!D.to || chuan(x.to || KHONG_TO) === D.to)).map(x => x.msnv),
+              ...nguoi.map(x => x.msnv),
               ...ds.map(x => x.msnv)
             ])
           ]
@@ -2398,6 +2479,7 @@ async function dash(giu) {
       );
     };
     veBang();
+    bamQL(ve);
     document.querySelectorAll('[data-bang]').forEach(
       b =>
         (b.onclick = () => {
@@ -2410,7 +2492,7 @@ async function dash(giu) {
       const b = e.currentTarget;
       b.disabled = true;
       try {
-        await xuatExcel(q, ds, nhom, tach, cotLoai, tenLoai, cp);
+        await xuatExcel(q, ds, nhom, tach, cotLoai, tenLoai, cp, demNguoi, an);
       } finally {
         b.disabled = false;
       }
@@ -2454,7 +2536,7 @@ async function dash(giu) {
   ve();
 }
 /** File Excel gồm thống kê theo tổ, theo nhân viên và danh sách việc; cố định hàng tiêu đề và cột đầu. */
-async function xuatExcel(q, ds, nhom, tach, cotLoai, tenLoai, cp) {
+async function xuatExcel(q, ds, nhom, tach, cotLoai, tenLoai, cp, demNguoi, an) {
   const ghi = await thuVien('ghi'),
     dam = a => a.map(value => ({ value, fontWeight: 'bold', backgroundColor: '#eaf1f9' })),
     g = m => Math.round(m / 6) / 10,
@@ -2481,8 +2563,13 @@ async function xuatExcel(q, ds, nhom, tach, cotLoai, tenLoai, cp) {
   await ghi([
     {
       sheet: 'Theo to',
-      data: [dam(['Tổ', ...dau, ...dauCuoi]), ...a.map(([t, , x]) => [t, ...so(x), ...cuoi(x)]), ['Tổng cộng', ...so(ds), ...cuoi(ds)]],
-      columns: rong(dau.length + dauCuoi.length),
+      data: [
+        dam(['Tổ', 'Tổng nhân sự', 'Nhân sự đã giao việc', 'Nhân sự chưa giao việc', ...dau, ...dauCuoi]),
+        ...a.map(([t, , x]) => [t, ...Object.values(demNguoi(t)), ...so(x), ...cuoi(x)]),
+        ['Tổng cộng', ...Object.values(demNguoi()), ...so(ds), ...cuoi(ds)],
+        ...(an ? [['Số liệu ' + KHONG_QL]] : [])
+      ],
+      columns: rong(dau.length + dauCuoi.length + 3),
       stickyRowsCount: 1,
       stickyColumnsCount: 1
     },
@@ -2637,11 +2724,11 @@ async function giao(giu) {
     $('#ax').innerHTML = loc ? '' : nutAn(xong.length, G.het);
     const co = new Set(ds.map(x => x.id));
     [...chon].forEach(i => co.has(i) || chon.delete(i)); // chỉ giữ việc còn trong kết quả lọc, để không xóa hay bấm giờ nhầm việc không thấy
-    G.trang = Math.min(t, soTrang(ds.length, 20));
+    G.trang = Math.min(t, soTrang(ds.length, 'việc giao'));
     $('#gk').innerHTML = o6(dem3(khop));
     $('#gs').innerHTML = daiGio(r, ngay);
     veHuy();
-    const trang = cat(ds, G.trang, 20);
+    const trang = cat(ds, G.trang, 'việc giao');
     $('#gb').innerHTML = ds.length
       ? `<div class="dg bv" style="--w:1080px" tabindex="0" role="region" aria-label="Bảng việc giao và kết quả"><table><thead><tr>${thLoc('giao', cot[0], 'class="c1" rowspan="2"', '<input type="checkbox" id="chonh" aria-label="Chọn cả trang"> &nbsp;')}${thLoc('giao', cot[1], 'rowspan="2"')}<th colspan="3" style="--c:#265be7">Việc giao</th><th colspan="4" style="--c:#00796b">Kết quả</th><th class="cz" rowspan="2">Thao tác</th></tr>
       <tr>${cot
@@ -2652,7 +2739,7 @@ async function giao(giu) {
           x => `<tr data-id="${x.id}"><th class="c1" scope="row"><input type="checkbox" data-ch ${chon.has(x.id) ? 'checked' : ''} ${duoc(x) ? '' : 'disabled'} aria-label="Chọn việc ${esc(tenViec(x))} của ${esc(x.ten)}"> &nbsp;${esc(x.ten)} <span class="phu">${x.msnv}</span></th><td class="chu"><b>${esc(tenViec(x))}</b>${nhanLan(x)}</td>${oLoai(x)}<td class="chu">${oTC(x)}${[esc(x.ghiChu), x.gn && `<span class="phu">Nhân viên:</span> ${esc(x.gn)}`, x.lh && x.tt !== 2 && `<span class="${x.tt === 4 ? 'canh' : 'phu'}">${x.tt >= 4 ? 'Lý do hủy: ' : ''}${esc(x.lh)}</span>`].filter(Boolean).join('<br>') || (x.tc ? '' : '<span class="phu">–</span>')}</td><td>${pilV(x)}${x.tg || (x.tt === 2 && x.td === 100) || x.tt === 5 || !x.bd ? '' : `<div class="ti phu" style="margin-top:4px">${thanhTD(x.td)}${x.td}%</div>`}</td><td class="so">${nutGio(x, 'bd') || x.bd || '–'}</td><td class="so">${nutGio(x, 'kt') || x.kt || '–'}</td><td class="so">${oDai(x)}</td>
       <td class="cz">${nutGio(x, 'bd', 1) + nutGio(x, 'kt', 1)}${nutViec(x) || '<span class="phu">Đã khóa</span>'}</td></tr>`
         )
-        .join('')}</tbody></table></div>${nutTrang(ds.length, G.trang, 20, 'việc giao')}`
+        .join('')}</tbody></table></div>${nutTrang(ds.length, G.trang, 'việc giao')}`
       : `<p class="trong">${xong.length ? 'Các việc ở đây đều đã kết thúc.' : r.list.length ? 'Không có việc khớp bộ lọc.' : 'Ngày này chưa giao việc nào. Bấm Giao việc để bắt đầu.'}</p>`;
     $('#gn').innerHTML = chuTrungGio(ds);
     bamTrang($('#gb'), ve);
@@ -3687,10 +3774,10 @@ async function cuatoi(giu) {
     const ds = dsHien(),
       co = new Set(ds.map(x => x.id));
     [...chon].forEach(i => co.has(i) || chon.delete(i));
-    trang = Math.min(t, soTrang(ds.length, 20));
+    trang = Math.min(t, soTrang(ds.length, 'việc của tôi'));
     veLocToi(r.list);
     $('#cac').innerHTML = ds.length
-      ? cat(ds, trang, 20)
+      ? cat(ds, trang, 'việc của tôi')
           .map(
             x => `<div class="box vc ${x.tt === 2 ? 'het' : ''}" data-id="${x.id}" style="--c:${mauLoai(x.loai)}"><div><h4><label><input type="checkbox" data-ch ${chon.has(x.id) ? 'checked' : ''}><span>${esc(ten(x))}${nhanLan(x)}</span></label></h4><div class="phu">${x.lsx ? 'Lệnh sản xuất' : 'Công việc'} · ${tenLoaiGio(x.loai)} · ${x.tg ? 'tự ghi' : `dự kiến ${x.dbd}–${x.dkt}`}${x.d !== ngay ? ' · ngày ' + vn(x.d) : ''}</div>${oTC(x)}${x.ghiChu ? `<div>${esc(x.ghiChu)}</div>` : ''}<div class="tt"></div><div class="loi" role="alert"></div></div>
       ${[
@@ -3704,7 +3791,7 @@ async function cuatoi(giu) {
         .join('')}
       <div class="vd">${x.tg ? '' : `<label>Tiến độ <select data-td></select></label>${thanhTD(x.td)}`}<label class="gn">Ghi chú <input data-gc maxlength="200" placeholder="Ví dụ: còn thiếu 5 bộ"></label><span class="hv"></span>${x.tg ? '' : `<button class="do" data-lam="huy" aria-label="Báo hủy việc ${esc(ten(x))}">Báo hủy</button><button data-lam="rut" aria-label="Rút lại yêu cầu hủy việc ${esc(ten(x))}">Rút lại</button>`}</div></div>`
           )
-          .join('') + nutTrang(ds.length, trang, 20, 'việc của tôi')
+          .join('') + nutTrang(ds.length, trang, 'việc của tôi')
       : r.list.length
         ? `<div class="box"><p class="trong">${r.list.every(x => x.tt === 2) ? 'Bạn đã kết thúc hết việc của ngày này.' : locToi(r.list).length ? 'Các việc ở đây đều đã kết thúc.' : 'Không có việc khớp bộ lọc.'}</p></div>`
         : `<div class="box"><p class="trong">Ngày này bạn chưa được giao việc. Leader giao việc xong, bấm Làm mới để thấy.</p></div>`;
@@ -4634,14 +4721,14 @@ async function phanquyen(sel, co) {
       ds = locCot('pq', cot, dau);
     LCB.pq = { cot, nguon: k => locCot('pq', cot, dau, k), ve: () => veDs(1) };
     $('#qc').innerHTML = hangLoc('pq', cot) + nhacLoc('pq', cot);
-    trang = Math.min(t || Math.floor(Math.max(0, ds.indexOf(u)) / 15) + 1, soTrang(ds.length, 15)); // t=0: mở trang có người đang chọn
+    trang = Math.min(t || Math.floor(Math.max(0, ds.indexOf(u)) / soDong('tài khoản')) + 1, soTrang(ds.length, 'tài khoản')); // t=0: mở trang có người đang chọn
     $('#ds').innerHTML =
-      cat(ds, trang, 15)
+      cat(ds, trang, 'tài khoản')
         .map(
           x =>
             `<button data-m="${x.msnv}" class="${x === u ? 'on' : ''}" ${x === u ? 'aria-current="true"' : ''}><b>${esc(x.ten)}</b><br>${x.msnv}, ${x.vaiTro}${x.to ? ', ' + esc(x.to) : ''}${x.coMK ? '' : '<br><span class="phu">Chưa đặt mật khẩu</span>'}</button>`
         )
-        .join('') + nutTrang(ds.length, trang, 15, 'tài khoản') || '<p class="trong">Không có tài khoản khớp.</p>';
+        .join('') + nutTrang(ds.length, trang, 'tài khoản') || '<p class="trong">Không có tài khoản khớp.</p>';
     bamTrang($('#ds'), veDs);
     $('#ds')
       .querySelectorAll('[data-m]')

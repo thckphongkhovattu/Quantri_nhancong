@@ -77,6 +77,18 @@ Không đổi cột Sheet, không cần chạy `nangCap` (đợt 19 đã chạy 
 
 Quay lại bản cũ thì không phải sửa gì trên Sheet.
 
+## Đợt 21: nút loại trừ Quản lý, Admin, Leader; số nhân sự đã giao
+Không đổi cột Sheet, không cần chạy `nangCap`.
+1. **Apps Script trước:** dán lại `Code.gs`, `Css`, `Java`, bấm Ctrl+S, rồi triển khai phiên bản mới như mục B.
+2. **GitHub sau:** từ thư mục trên máy, kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
+3. Chờ Cloudflare báo xong, tải lại web bằng Ctrl+F5, mở Dashboard. Không thấy nút loại trừ là Apps Script chưa có bản mới.
+
+## Đợt 22: chọn số dòng mỗi trang
+Không đổi `Code.gs`, không đổi cột Sheet, không cần chạy `nangCap`. Chưa dán đợt 21 thì dán cả `Code.gs`.
+1. **Apps Script:** dán lại `Css`, `Java`, bấm Ctrl+S, rồi triển khai phiên bản mới như mục B.
+2. **GitHub:** từ thư mục trên máy, kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
+3. Chờ Cloudflare báo xong, tải lại web bằng Ctrl+F5. Ô "Mỗi trang" nằm cuối các danh sách có trên 25 dòng.
+
 ## A. Đưa lên GitHub
 1. Mở file trong repo, bấm biểu tượng bút chì. Hoặc dùng **Add file → Upload files** như trên.
 2. **Ctrl+A** rồi dán nội dung mới, bấm **Commit changes** vào `main`.
