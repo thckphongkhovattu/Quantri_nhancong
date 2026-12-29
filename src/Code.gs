@@ -677,21 +677,94 @@ function donGiaGio_() {
   return (r && docTien_(r[1])) || chiPhi_() / 8;
 }
 /** Báo cáo: Admin, Quản lý và người có xemtatca xem mọi người, còn lại xem cả tổ mình; chưa có tổ thì chỉ xem mình. */
+/**
+ * Định mức và giờ thực tế của các LSX có việc trong khoảng đang xem. giao: việc trong khoảng; ca: việc của trọn các tháng đó, mọi tổ.
+ * Trả [{k: mã LSX theo tron_, ten, dm: tổng định mức (đồng), sp: số dòng DINH_MUC, co: số dòng đã có định mức, phut: phút của việc đã kết thúc}]. Chỉ gửi cho Admin, Quản lý.
+ */
+function chiPhiLSX_(giao, ca, p) {
+  const kq = new Map();
+  giao.forEach(x => {
+    if (x.lsx && x.tt !== 5) kq.set(tron_(x.lsx), { k: tron_(x.lsx), ten: '', dm: 0, sp: 0, co: 0, phut: 0 });
+  });
+  if (!kq.size) return [];
+  docDM_(p.tu.slice(0, 7), p.den.slice(0, 7)).forEach(r => {
+    const o = kq.get(tron_(r[1])),
+      tien = tongDM_(r);
+    if (!o) return;
+    o.sp++;
+    if (tien) o.co++;
+    o.dm += tien;
+    o.ten = o.ten || String(r[3] ?? '').trim();
+  });
+  const phut = phutLam_(ca);
+  ca.forEach((x, i) => {
+    const o = x.lsx && x.tt === 2 && kq.get(tron_(x.lsx));
+    if (o) o.phut += phut[i];
+  });
+  return [...kq.values()].map(o => ({ ...o, phut: Math.round(o.phut * 100) / 100 }));
+}
+/** Phút làm thật của từng việc, việc trùng giờ của một người chia đều phần trùng. Cùng quy tắc với doanLam, chiaPhut trong Java.html. ds: kết quả gon_. */
+function phutLam_(ds) {
+  const ngay = d => Math.round(Date.parse(d + 'T00:00:00Z') / 6e4),
+    [d0, g0] = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm').split(' '),
+    luc = ngay(d0) + phutNgay_(g0),
+    nghi = NGHI_TRUA_.map(phutNgay_),
+    kq = ds.map(() => 0),
+    nguoi = new Map();
+  ds.forEach((x, i) => {
+    if (x.tt === 5 || !x.bd) return;
+    const a = ngay(x.d) + phutNgay_(x.bd),
+      n = x.kt ? soPhut_(x.bd, x.kt) : luc - a - (x.dkt < x.dbd && x.bd < x.dkt ? 1440 : 0);
+    if (n <= 0 || n > 960) return;
+    const [c, e] = nghi.map(g => ngay(x.d) + g);
+    (x.loai === 0
+      ? [
+          [a, Math.min(a + n, c)],
+          [Math.max(a, e), a + n]
+        ]
+      : [[a, a + n]]
+    ).forEach(([p, q]) => {
+      if (q <= p) return;
+      if (!nguoi.has(x.msnv)) nguoi.set(x.msnv, []);
+      nguoi.get(x.msnv).push({ a: p, b: q, i });
+    });
+  });
+  nguoi.forEach(l => {
+    l.sort((p, q) => p.a - q.a);
+    for (let i = 0; i < l.length;) {
+      let j = i,
+        het = l[i].b;
+      while (++j < l.length && l[j].a < het) het = Math.max(het, l[j].b);
+      const cum = l.slice(i, j),
+        moc = [...new Set(cum.flatMap(o => [o.a, o.b]))].sort((p, q) => p - q);
+      for (let k = 1; k < moc.length; k++) {
+        const co = cum.filter(o => o.a < moc[k] && o.b > moc[k - 1]);
+        co.forEach(o => (kq[o.i] += (moc[k] - moc[k - 1]) / co.length));
+      }
+      i = j;
+    }
+  });
+  return kq;
+}
 function baoCao_(u, ns, p) {
   if (!['tongquan', 'dashboard'].includes(p.view)) throw new Error('Yêu cầu không hợp lệ.');
   need_(u, p.view);
   const all = u.full || u.quyen.includes('xemtatca');
   const nhom = dsTK_(ns).filter(x => all || x.msnv === u.msnv || cungTo_(u, x));
   const xem = new Set(nhom.map(x => x.msnv));
-  const giao = docNgay_('GIAO_VIEC', COT_GV_.length, p.tu, p.den)
-    .filter(r => con_(r) && (all || xem.has(ma(r[2]))))
-    .map(gon_);
+  // Dashboard của Admin, Quản lý: đọc trọn các tháng, vì định mức là của cả LSX trong tháng
+  const ca = u.full && p.view === 'dashboard',
+    doc = docNgay_('GIAO_VIEC', COT_GV_.length, ca ? p.tu.slice(0, 7) + '-01' : p.tu, ca ? p.den.slice(0, 7) + '-31' : p.den)
+      .filter(r => con_(r) && (all || xem.has(ma(r[2]))))
+      .map(gon_),
+    giao = ca ? doc.filter(x => x.d >= p.tu && x.d <= p.den) : doc;
   tenMoi_(giao, ns);
   return {
     giao,
     lan: lanGiao_(giao.map(x => x.lsx)),
     nv: nhom.map(x => ({ msnv: x.msnv, ten: x.ten, to: x.to, active: x.active })),
     tong: nhom.filter(x => x.active).length,
+    ...(ca ? { gia: donGiaGio_(), lsx: chiPhiLSX_(giao, doc, p) } : {}),
     ...(u.full ? { cp: chiPhi_() } : {}) // chỉ Admin, Quản lý; quyền xemtatca cũng không được nhận
   };
 }
@@ -1944,15 +2017,18 @@ const cacToDM_ = v =>
     .split(/[,;\n]+/)
     .map(x => x.trim())
     .filter(String);
-/** Các dòng DINH_MUC của một tháng: đọc cột THANG trước, rồi chỉ đọc đoạn dòng cần. Chưa có sheet thì trả []. */
-function docDM_(th) {
+/** Các dòng DINH_MUC của các tháng từ th đến den (để trống den: chỉ tháng th): đọc cột THANG trước, rồi chỉ đọc đoạn dòng cần. Chưa có sheet thì trả []. */
+function docDM_(th, den = th) {
   const s = sh('DINH_MUC'),
     n = s ? s.getLastRow() - 1 : 0;
   if (n < 1) return [];
   const co = s
       .getRange(2, 1, n, 1)
       .getValues()
-      .map(r => docThang_(r[0]) === th),
+      .map(r => {
+        const t = docThang_(r[0]);
+        return t !== '' && t >= th && t <= den;
+      }),
     a = co.indexOf(true);
   if (a < 0) return [];
   return s

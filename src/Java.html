@@ -1598,6 +1598,51 @@ function dem3(ds) {
 const NGAY_CONG = 480,
   tienCong = (phut, cp) => Math.round((phut / NGAY_CONG) * cp),
   dong = n => n.toLocaleString('vi-VN');
+/* ---- Chi phí theo đơn giá giờ (dòng DON_GIA_GIO_DM của CAI_DAT) và chi phí theo LSX. Chỉ Admin, Quản lý nhận được số liệu ---- */
+const coDau = n => (n > 0 ? '+' : n < 0 ? '−' : '') + dong(Math.abs(n)),
+  phanTram = (a, b) => (b ? Math.round((a / b) * 100) : 0),
+  nhanLech = (n, chu, mau) => `<span class="lech" style="--c:${mau}"><b>${coDau(n)}</b> ${chu}</span>`;
+/** So chi phí định mức, đã giao, đã hoàn thành. tong, giao, xong: phút; gia: đồng một giờ. */
+function khoiDM(tong, giao, xong, gia, pham) {
+  const tien = p => Math.round((p / 60) * gia),
+    lech = (n, thieu, du) => (n < 0 ? nhanLech(n, thieu[0], thieu[1]) : n > 0 ? nhanLech(n, du, '#c62828') : nhanLech(0, 'đủ', '#00796b')),
+    hang = (ten, p, chu, mau, phai) =>
+      `<div class="hdm"><div><b>${ten}</b><span class="phu">${so1(p)} ${chu}</span></div><div class="tdm"><div class="thanh"><i style="width:${Math.min(100, phanTram(p, tong))}%;--c:${mau}"></i></div><span class="phu">${phanTram(p, tong)}% định mức</span></div><strong>${dong(tien(p))}</strong><div class="ldm">${phai}</div></div>`;
+  return `<div class="box cpdm"><div class="hd"><h4>Chi phí theo giờ nhân sự (đồng)</h4><span class="phu">${pham}</span></div>${hang('Chi phí định mức', tong, 'giờ nhân sự', '#03529d', '<span class="phu">Mốc so sánh</span>')}${hang('Chi phí đã giao', giao, 'giờ đã giao', '#d97706', lech(tien(giao) - tien(tong), ['chưa giao', '#8a5200'], 'vượt'))}${hang('Chi phí đã hoàn thành', xong, 'giờ đã xong', '#00796b', lech(tien(xong) - tien(giao), ['chưa hoàn thành', '#56657d'], 'vượt đã giao'))}</div>`;
+}
+/** Các LSX có việc trong ds (đã lọc ngày, tổ, loại giờ). lsx: định mức và giờ cả LSX từ máy chủ. Trả từng LSX, vượt nhiều nhất trước, chưa có định mức sau cùng. */
+function gopLSX(ds, lsx, gia) {
+  const may = new Map(lsx.map(o => [o.k, o])),
+    m = new Map();
+  ds.forEach(x => {
+    if (!x.lsx || x.s === 'huy') return;
+    const k = tron(x.lsx),
+      o = may.get(k);
+    if (!o) return;
+    if (!m.has(k)) m.set(k, { ...o, ma: x.lsx, giao: false, loc: 0 });
+    const t = m.get(k);
+    if (!x.tg) t.giao = true;
+    if (x.tt === 2) t.loc += x.phut;
+  });
+  return [...m.values()]
+    .filter(o => o.giao)
+    .map(o => {
+      const tt = Math.round((o.phut / 60) * gia);
+      return { ...o, tt, lech: o.dm ? tt - o.dm : null };
+    })
+    .sort((a, b) => !a.dm - !b.dm || b.lech - a.lech || a.ma.localeCompare(b.ma, 'vi'));
+}
+const mauLech = n => (n > 0 ? '#c62828' : '#00796b');
+function theLSX(ds) {
+  const co = ds.filter(o => o.dm),
+    cong = k => co.reduce((t, o) => t + o[k], 0),
+    dm = cong('dm'),
+    tt = cong('tt'),
+    n = tt - dm,
+    the = (i, mau, v, ten, phu = '', lop = '') =>
+      `<div class="box o6 klsx${lop}" style="--c:${mau}"><i>${ic(i)}</i><div><b>${v}</b>${phu ? `<small class="phu">${phu}</small>` : ''}<span>${ten}</span></div></div>`;
+  return `<div class="kp4 kplsx">${the('lsx', '#265be7', ds.length, 'LSX được giao', `${co.length} có định mức`)}${the('viec', '#03529d', dong(dm), 'Chi phí định mức LSX (đồng)')}${the('tien', '#d97706', dong(tt), 'Chi phí thực tế LSX (đồng)')}${the(n > 0 ? 'tre' : 'ok', dm ? mauLech(n) : '#56657d', dm ? coDau(n) : '–', 'Chênh lệch (đồng)', dm && n ? `${n > 0 ? 'vượt' : 'dưới'} ${((Math.abs(n) / dm) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%` : '', ' noi')}</div>`;
+}
 const o6 = k =>
   `<div class="kp6">${[
     ['giao', '#03529d', k.giao, 'Việc giao'],
@@ -2108,7 +2153,7 @@ function hopCanDoi(x, r, ma) {
 }
 
 /* ---- Dashboard theo tổ ---- */
-const D = { to: '', loai: '', bang: 'to' };
+const D = { to: '', loai: '', bang: 'to', anLsx: false };
 async function dash(giu) {
   MOI = false;
   F = F || locMoi();
@@ -2205,7 +2250,12 @@ async function dash(giu) {
       : r.cp === 0
         ? '<div class="box cpnc"><p class="phu">Chưa có chi phí nhân công. Nhập chi phí một ngày công 8 giờ vào ô B2 của sheet CAI_DAT trên Google Sheets, rồi bấm Làm mới.</p></div>'
         : '';
-    $('#than').innerHTML = `${o6(k)}${oChiPhi}<div class="box gtat">${khoiGio(gioTat)}<p class="phu">${cauHS()} Tính cho người đang hoạt động, không tính Chủ nhật nếu không có việc. Còn lại là giờ chưa được chia việc.</p></div><div id="cacto">${cacThe()}</div>
+    const cacLsx = r.gia ? gopLSX(ds, r.lsx, r.gia) : [],
+      pham = `${q.tu === q.den ? vn(q.tu) : `${vn(q.tu)} đến ${vn(q.den)}`}, ${D.to ? esc(tenTo(D.to)) : 'tất cả tổ'}`,
+      khoiTien = r.gia
+        ? `${khoiDM(gioTat.tong, gioTat.giao, k.ht, r.gia, pham)}${theLSX(cacLsx)}<div class="box blsx"><div class="hd"><h4>Chi phí nhân công theo LSX (đồng)</h4><span class="anh"><span class="phu">Vượt nhiều nhất xếp trước</span><button id="anlsx" aria-controls="blsx"></button></span></div><div id="blsx"><div id="blsxc"></div><div id="blsxb"></div></div></div>`
+        : ''; // chưa có đơn giá giờ cũng là chưa có chi phí ngày công: ô trên đã nhắc nhập CAI_DAT
+    $('#than').innerHTML = `${o6(k)}${oChiPhi}${khoiTien}<div class="box gtat">${khoiGio(gioTat)}<p class="phu">${cauHS()} Tính cho người đang hoạt động, không tính Chủ nhật nếu không có việc. Còn lại là giờ chưa được chia việc.</p></div><div id="cacto">${cacThe()}</div>
     <div class="t21"><div class="box"><div class="hd"><h4>Thời gian tổng theo ${thang ? 'tháng' : 'ngày'} (giờ)</h4>${chuGiai(loaiCo.map(i => [tenLoai(i), mauLoai(i)]))}</div>
       ${
         k.tong
@@ -2247,6 +2297,41 @@ async function dash(giu) {
       .join(
         ''
       )}</div></div><div id="tkc"></div><div id="tk" class="dgw"></div><p class="phu" style="margin:8px 0 0">Giờ HT: giờ của việc được giao đã hoàn thành. TG tổng: thêm việc đang làm${tg.length ? ' và việc tự ghi ngoài việc được giao' : ''}.${cp ? ' Chi phí: TG tổng chia 8 giờ, nhân chi phí một ngày công.' : ''}</p></div>`;
+    const COT_LSX = [
+        { k: 'ma', ten: 'LSX', v: o => o.ma },
+        { k: 'loc', ten: 'Giờ trong bộ lọc', so: 1, v: o => so1(o.loc), s: o => o.loc },
+        { k: 'phut', ten: 'Giờ cả LSX', so: 1, v: o => so1(o.phut), s: o => o.phut },
+        { k: 'dm', ten: 'Định mức', so: 1, v: o => (o.dm ? dong(o.dm) : 'Chưa có định mức'), s: o => o.dm },
+        { k: 'tt', ten: 'Thực tế', so: 1, v: o => dong(o.tt), s: o => o.tt },
+        { k: 'dung', ten: 'Đã dùng', so: 1, v: o => (o.dm ? phanTram(o.tt, o.dm) + '%' : '–'), s: o => (o.dm ? o.tt / o.dm : -1) },
+        { k: 'lech', ten: 'Chênh lệch', so: 1, v: o => (o.dm ? (o.lech > 0 ? 'Vượt' : o.lech < 0 ? 'Dưới' : 'Bằng') : '–') }
+      ],
+      veLSX = () => {
+        const nut = $('#anlsx');
+        if (!nut) return;
+        nut.textContent = D.anLsx ? 'Hiện bảng' : 'Ẩn bảng';
+        nut.setAttribute('aria-expanded', !D.anLsx);
+        $('#blsx').hidden = D.anLsx;
+        nut.onclick = () => {
+          D.anLsx = !D.anLsx;
+          veLSX();
+        };
+        LCB.dash_lsx = { cot: COT_LSX, nguon: c => locCot('dash_lsx', COT_LSX, cacLsx, c), ve: veLSX };
+        if (D.anLsx) return;
+        $('#blsxc').innerHTML = nhacLoc('dash_lsx', COT_LSX);
+        bangDG(
+          $('#blsxb'),
+          `<tr>${COT_LSX.map((c, i) => thLoc('dash_lsx', c, i ? '' : 'class="c1"')).join('')}</tr>`,
+          locCot('dash_lsx', COT_LSX, cacLsx),
+          o => {
+            const p = phanTram(o.tt, o.dm);
+            return `<tr><th class="c1" scope="row">${esc(o.ma)} <span class="phu">${esc(o.ten)}</span></th><td class="so">${so1(o.loc)}</td><td class="so">${so1(o.phut)}</td><td class="so">${o.dm ? `${o.co < o.sp ? `<span class="pil" style="--c:#8a5200" title="Mới có định mức ${o.co}/${o.sp} dòng sản phẩm">${o.co}/${o.sp} dòng</span> ` : ''}${dong(o.dm)}` : '<span class="pil" style="--c:#56657d">Chưa có định mức</span>'}</td><td class="so">${dong(o.tt)}</td><td class="so">${o.dm ? `<span class="ddm"><u><i style="width:${Math.min(100, p)}%;--c:${mauLech(o.lech)}"></i></u>${p}%</span>` : '–'}</td><td class="so">${o.dm ? nhanLech(o.lech, o.lech > 0 ? 'vượt' : o.lech < 0 ? 'dưới' : 'bằng', mauLech(o.lech)) : '–'}</td></tr>`;
+          },
+          'chi phí theo LSX',
+          900
+        );
+      };
+    veLSX();
     const nhom = () =>
       D.bang === 'to'
         ? the.map(t => [t, '', ds.filter(x => x.nhom === t)])

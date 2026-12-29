@@ -68,6 +68,15 @@ Bản này gồm cả đợt 18. Có sheet mới DINH_MUC, nên **phải chạy 
 
 Quay lại bản cũ thì giữ nguyên sheet DINH_MUC và CAI_DAT, bản cũ vẫn chạy.
 
+## Đợt 20: chi phí định mức, chi phí theo LSX
+Không đổi cột Sheet, không cần chạy `nangCap` (đợt 19 đã chạy rồi).
+1. **Apps Script trước:** dán lại `Code.gs`, `Css`, `Java`, bấm Ctrl+S, rồi triển khai phiên bản mới như mục B.
+2. Sheet CAI_DAT: kiểm tra dòng **DON_GIA_GIO_DM** đã có đơn giá giờ. Để trống thì app lấy ô B2 chia 8.
+3. **GitHub sau:** từ thư mục trên máy, kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
+4. Chờ Cloudflare báo xong, tải lại web bằng Ctrl+F5, đăng nhập bằng Admin hoặc Quản lý, mở Dashboard.
+
+Quay lại bản cũ thì không phải sửa gì trên Sheet.
+
 ## A. Đưa lên GitHub
 1. Mở file trong repo, bấm biểu tượng bút chì. Hoặc dùng **Add file → Upload files** như trên.
 2. **Ctrl+A** rồi dán nội dung mới, bấm **Commit changes** vào `main`.

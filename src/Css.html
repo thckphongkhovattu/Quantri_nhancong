@@ -557,6 +557,51 @@ dialog.lon .ho label { gap: 8px; align-items: center; min-height: 32px }
   .loc.loc #kmau, .loc.loc #knhap { flex: 1 1 40% }
 }
 #gs:empty { display: none }
+
+/* Dashboard: chi phí định mức, chi phí theo LSX */
+.cpdm { padding: 10px 14px 6px }
+.cpdm .hd, .blsx .hd { margin-bottom: 6px }
+.hdm { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.3fr); gap: 4px 16px; align-items: center; padding: 5px 0; border-top: 1px solid var(--vien) }
+.hdm>div:first-child { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline }
+.hdm strong { text-align: right; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums }
+.tdm { display: flex; gap: 10px; align-items: center }
+.tdm .thanh { flex: 1; margin: 0; height: 6px }
+.tdm .phu { flex: none; width: 96px }
+.ldm { text-align: right }
+.lech { display: inline-flex; gap: 6px; align-items: baseline; border-radius: 8px; padding: 2px 8px; font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--c); background: color-mix(in srgb,var(--c) 10%,#fff); font-variant-numeric: tabular-nums }
+.lech b { font-size: 13px; font-weight: 800 }
+.ap .kplsx { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin: 0 }
+.klsx.klsx { margin: 0; padding: 8px 12px; gap: 10px }
+.klsx i { width: 30px; height: 30px; border-radius: 8px }
+.klsx i .ic { width: 16px; height: 16px }
+.klsx>div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline }
+.klsx b { font-size: 17px }
+.klsx span { flex: 1 1 100% }
+.klsx.noi { background: color-mix(in srgb,var(--c) 9%,#fff); border-color: color-mix(in srgb,var(--c) 35%,#fff) }
+.klsx.noi b { color: var(--c) }
+.blsx { padding: 8px 14px }
+.blsx:has(#blsx[hidden]) .hd { margin: 0 }
+.anh { display: flex; flex-wrap: wrap; gap: 12px; align-items: center }
+.anh button { min-height: 30px; padding: 0 12px }
+.blsx .dg { max-height: 420px }
+.blsx .dg td, .blsx .dg tbody th { padding: 4px 8px }
+.blsx .dg tbody .phu { font-weight: 400; margin-left: 4px }
+.blsx .pil { padding: 1px 8px }
+.ddm { display: inline-flex; gap: 8px; align-items: center }
+.ddm u { width: 80px; height: 6px; border-radius: 9px; background: var(--ranh); overflow: hidden }
+.ddm i { display: block; height: 100%; background: var(--c) }
+@media (max-width:1100px) {
+  .ap .kplsx { grid-template-columns: 1fr 1fr }
+  .hdm { grid-template-columns: minmax(0,1fr) auto; padding: 8px 0 }
+  .hdm .tdm { grid-column: 1/-1; order: 3 }
+  .hdm .ldm { grid-column: 1/-1; order: 4; text-align: left }
+}
+@media (max-width:760px) {
+  .klsx.klsx { padding: 8px 10px; gap: 8px }
+  .klsx b { font-size: 15px }
+  .klsx i { width: 26px; height: 26px }
+  .anh button { min-height: 40px }
+}
 @media (max-width:1200px) {
   .ap .kp4 { grid-template-columns: 1fr 1fr }
 }
