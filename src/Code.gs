@@ -620,6 +620,8 @@ const taiKhoan = (r, row) => {
 const dsTK_ = ns => ns.filter(r => r[1]).map(r => taiKhoan(r)),
   bangTK_ = ns => new Map(dsTK_(ns).map(x => [x.msnv, x]));
 const vaiTro_ = u => (u.admin ? 'Admin' : u.ql ? 'Quản lý' : u.leader ? 'Leader' : 'User');
+/** Có phải Admin, Quản lý, Leader không: để nút loại trừ trên Dashboard và Giờ còn lại lọc ra. */
+const laQL_ = u => vaiTro_(u) !== 'User';
 const coGiao_ = u => u.full || (u.leader && !!u.to);
 const coImport_ = u => u.full || (u.leader && u.quyen.includes('import') && !!u.to);
 const coNhanSu_ = u => u.full || (u.leader && u.quyen.includes('nhansu') && !!u.to);
@@ -681,10 +683,10 @@ function donGiaGio_() {
  * Định mức và giờ thực tế của các LSX có việc trong khoảng đang xem. giao: việc trong khoảng; ca: việc của trọn các tháng đó, mọi tổ.
  * Trả [{k: mã LSX theo tron_, ten, dm: tổng định mức (đồng), sp: số dòng DINH_MUC, co: số dòng đã có định mức, phut: phút của việc đã kết thúc}]. Chỉ gửi cho Admin, Quản lý.
  */
-function chiPhiLSX_(giao, ca, p) {
+function chiPhiLSX_(giao, ca, p, ql) {
   const kq = new Map();
   giao.forEach(x => {
-    if (x.lsx && x.tt !== 5) kq.set(tron_(x.lsx), { k: tron_(x.lsx), ten: '', dm: 0, sp: 0, co: 0, phut: 0 });
+    if (x.lsx && x.tt !== 5) kq.set(tron_(x.lsx), { k: tron_(x.lsx), ten: '', dm: 0, sp: 0, co: 0, phut: 0, phutNV: 0 });
   });
   if (!kq.size) return [];
   docDM_(p.tu.slice(0, 7), p.den.slice(0, 7)).forEach(r => {
@@ -699,9 +701,12 @@ function chiPhiLSX_(giao, ca, p) {
   const phut = phutLam_(ca);
   ca.forEach((x, i) => {
     const o = x.lsx && x.tt === 2 && kq.get(tron_(x.lsx));
-    if (o) o.phut += phut[i];
+    if (!o) return;
+    o.phut += phut[i];
+    if (!ql.has(x.msnv)) o.phutNV += phut[i];
   });
-  return [...kq.values()].map(o => ({ ...o, phut: Math.round(o.phut * 100) / 100 }));
+  const tron2 = v => Math.round(v * 100) / 100;
+  return [...kq.values()].map(o => ({ ...o, phut: tron2(o.phut), phutNV: tron2(o.phutNV) }));
 }
 /** Phút làm thật của từng việc, việc trùng giờ của một người chia đều phần trùng. Cùng quy tắc với doanLam, chiaPhut trong Java.html. ds: kết quả gon_. */
 function phutLam_(ds) {
@@ -762,9 +767,9 @@ function baoCao_(u, ns, p) {
   return {
     giao,
     lan: lanGiao_(giao.map(x => x.lsx)),
-    nv: nhom.map(x => ({ msnv: x.msnv, ten: x.ten, to: x.to, active: x.active })),
+    nv: nhom.map(x => ({ msnv: x.msnv, ten: x.ten, to: x.to, active: x.active, ql: laQL_(x) })),
     tong: nhom.filter(x => x.active).length,
-    ...(ca ? { gia: donGiaGio_(), lsx: chiPhiLSX_(giao, doc, p) } : {}),
+    ...(ca ? { gia: donGiaGio_(), lsx: chiPhiLSX_(giao, doc, p, new Set(nhom.filter(laQL_).map(x => x.msnv))) } : {}),
     ...(u.full ? { cp: chiPhi_() } : {}) // chỉ Admin, Quản lý; quyền xemtatca cũng không được nhận
   };
 }
@@ -974,7 +979,7 @@ function dsGiao_(u, ns, p) {
     list,
     choHuy: choHuy_(s, co, p.ngay),
     lan: lanGiao_(list.concat(lsx, thang).map(x => x.lsx)),
-    nv: nv.filter(x => x.active).map(x => ({ msnv: x.msnv, ten: x.ten, to: x.to })),
+    nv: nv.filter(x => x.active).map(x => ({ msnv: x.msnv, ten: x.ten, to: x.to, ql: laQL_(x) })),
     viec: viec_(p.moi),
     lsx,
     cacTo: cacTo_(ns), // mọi tổ, để mã viết tắt và màu của tổ giống nhau ở mọi tài khoản
