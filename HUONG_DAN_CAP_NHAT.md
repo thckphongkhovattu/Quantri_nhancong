@@ -89,6 +89,23 @@ Không đổi `Code.gs`, không đổi cột Sheet, không cần chạy `nangCap
 2. **GitHub:** từ thư mục trên máy, kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
 3. Chờ Cloudflare báo xong, tải lại web bằng Ctrl+F5. Ô "Mỗi trang" nằm cuối các danh sách có trên 25 dòng.
 
+## Đợt 23: xem từ ngày đến ngày, chi tiết LSX, thời gian thực hiện so với định mức
+Không đổi cột Sheet, không cần chạy `nangCap`. Bản này gồm cả đợt 22.
+1. **Apps Script trước:** dán lại `Code.gs`, `Css`, `Java`, bấm Ctrl+S, rồi triển khai phiên bản mới như mục B.
+2. **GitHub sau:** từ thư mục trên máy, kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
+3. Chờ Cloudflare báo xong, tải lại web bằng Ctrl+F5, kể cả cửa sổ app đã cài.
+
+## Đợt 24: báo vắng
+Bản này gồm cả đợt 23. Có sheet mới VANG_MAT, nên **phải chạy `nangCap`**. Làm đúng thứ tự:
+1. Tạo một bản sao Google Sheets.
+2. **Apps Script:** dán lại `Code.gs`, `Css`, `Java`, bấm Ctrl+S.
+3. Chọn hàm `nangCap`, bấm **Chạy**. Nhật ký ghi "VANG_MAT: vừa tạo" là được. Chạy lại không sao, các sheet khác giữ nguyên.
+4. Triển khai phiên bản mới như mục B. Chưa chạy `nangCap` thì app vẫn chạy, chỉ chưa báo vắng được.
+5. **GitHub sau cùng:** từ thư mục trên máy, kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
+6. Chờ Cloudflare báo xong, tải lại web bằng Ctrl+F5, kể cả cửa sổ app đã cài. Mở Giao việc, thẻ **Báo vắng**.
+
+Quay lại bản cũ thì giữ nguyên sheet VANG_MAT, bản cũ không dùng tới nên vẫn chạy, nhưng người vắng lại giao việc được.
+
 ## A. Đưa lên GitHub
 1. Mở file trong repo, bấm biểu tượng bút chì. Hoặc dùng **Add file → Upload files** như trên.
 2. **Ctrl+A** rồi dán nội dung mới, bấm **Commit changes** vào `main`.
