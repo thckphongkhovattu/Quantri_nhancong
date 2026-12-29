@@ -225,6 +225,12 @@ input[type=search], #q { background: url("data:image/svg+xml,%3Csvg xmlns='http:
 .o6 span { font-size: 12px; font-weight: 600; color: var(--chu2); line-height: 1.25; display: block }
 .ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: -4px }
 h4 .ic { color: var(--nhan) }
+.cpnc { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center }
+.cpnc dl { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; flex: 1 }
+.cpnc dt { font-size: 12px; color: var(--chu2) }
+.cpnc dt s { display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: var(--c); margin-right: 6px }
+.cpnc dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums }
+.cpnc p { margin: 0; flex: 1 1 100% }
 .loc { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; padding: 10px }
 .loc>* { flex: 1 1 auto; margin: 0; height: 36px; font-size: 13px }
 .loc label { justify-content: space-between; gap: 8px; border: 1px solid var(--vien2); border-radius: 8px; background: #fff; padding: 0 10px; color: var(--chu2); white-space: nowrap }
@@ -492,6 +498,7 @@ dialog.lon .ho label { gap: 8px; align-items: center; min-height: 32px }
   .t3:has(>:nth-child(7)) { grid-template-columns: repeat(4,1fr) }
 }
 @media (max-width:700px) {
+  .cpnc dl { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr }
   .kbar { width: 100% }
   .kbar input[type=search] { flex: 1 1 100%; height: 44px; border-radius: 8px }
   .kbar button { flex: 1 1 28% }
@@ -499,6 +506,68 @@ dialog.lon .ho label { gap: 8px; align-items: center; min-height: 32px }
   .cacthe { grid-template-columns: 1fr }
   .cacthe p { min-height: 0 }
   .cacthe button, .xong100 { min-height: 44px; width: 100% }
+}
+
+/* Giờ còn lại, LSX theo tổ, định mức */
+.mto { display: inline-grid; place-items: center; min-width: 28px; height: 22px; padding: 0 6px; border-radius: 6px; font-size: 12px; font-weight: 700; color: #fff; background: var(--c); vertical-align: middle; font-variant-numeric: tabular-nums }
+.mto.nhat { min-width: 42px; color: var(--c); background: color-mix(in srgb,var(--c) 14%,#fff) }
+.mto.vien { min-width: 42px; color: var(--c); background: #fff; border: 1.5px dashed var(--c) }
+.cgt { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 10px; font-size: 12px; color: var(--chu2) }
+.cgt span span { margin-right: 6px }
+.dg .oto { text-align: center; padding-left: 6px; padding-right: 6px }
+.mtl { display: block; font-weight: 400; color: var(--chu2); font-size: 12px; max-width: 260px; overflow: hidden; text-overflow: ellipsis }
+.daig { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border-color: #f6cf86; background: #fff8ea }
+.daig>b { display: flex; gap: 6px; align-items: center; margin-right: 4px }
+.daig button { display: flex; gap: 8px; align-items: center; text-align: left; padding: 5px 10px 5px 6px; border-color: color-mix(in srgb,var(--c) 35%,#fff); color: var(--chu) }
+.daig button b { color: var(--c) }
+.daig small { font-weight: 400; color: var(--chu2); font-size: 12px }
+.ap .kp4 { grid-template-columns: repeat(4,1fr) }
+.kgio { border-top: 1px solid var(--vien); margin-top: 12px; padding-top: 10px }
+.kgd { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600 }
+.kgd b { font-size: 18px; color: var(--c); font-variant-numeric: tabular-nums }
+.kgio .thanh { margin: 6px 0 8px; height: 8px }
+.kgio dl, .the .kgio dl { display: grid; grid-template-columns: repeat(3,1fr); gap: 6px; margin: 0 }
+.kgio dl div, .the .kgio dl div { display: block; margin: 0; background: var(--nen); border-radius: 6px; padding: 6px 9px }
+.kgio dt { font-size: 12px; color: var(--chu2) }
+.kgio dd { margin: 0; font-weight: 800; font-size: 15px; font-variant-numeric: tabular-nums }
+.kgio .con { background: color-mix(in srgb,var(--c) 10%,#fff) !important }
+.kgio .con dd { color: var(--c) }
+.gtat .kgio, .tgio .kgio { border: 0; margin: 0; padding: 0 }
+.gtat p, .tgio p { margin: 8px 0 0 }
+.tng { display: block; position: relative; width: 190px; height: 14px; border-radius: 4px; overflow: hidden; background: repeating-linear-gradient(135deg,#d5dbe4 0 3px,#eef1f5 3px 6px) }
+.tng i { position: absolute; top: 0; bottom: 0 }
+.tng .tr { background: #fde2b3 }
+.tng .bn { background: var(--nhan) }
+.tngg { display: flex; justify-content: space-between; width: 190px; font-size: 11px; color: var(--chu2) }
+.ktr { display: inline-block; background: #fff4dc; color: #6b4300; border-radius: 6px; padding: 2px 7px; margin-right: 4px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums }
+.khn { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: -2px 0 12px }
+.khn button { padding: 4px 10px; font-size: 12px }
+.khn small { font-weight: 400; color: var(--chu2) }
+.ds label>span { flex: 1; min-width: 0 }
+.cong { flex: none; font-style: normal; font-size: 12px; font-weight: 600; color: var(--c); background: color-mix(in srgb,var(--c) 10%,#fff); border-radius: 99px; padding: 2px 8px }
+.cdt { display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); gap: 8px; margin: 10px 0 }
+.cdt div { background: var(--nen); border-radius: 8px; padding: 8px 10px }
+.cdt dt { font-size: 12px; color: var(--chu2) }
+.cdt dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums }
+.hai .seg button { padding: 5px 8px }
+.cdt2 { display: none }
+.loc.loc #kmau, .loc.loc #knhap { flex: 0 0 auto }
+@media (max-width:700px) {
+  .cdt2 { display: block; font-size: 13px }
+  .loc.loc #kmau, .loc.loc #knhap { flex: 1 1 40% }
+}
+#gs:empty { display: none }
+@media (max-width:1200px) {
+  .ap .kp4 { grid-template-columns: 1fr 1fr }
+}
+@media (max-width:700px) {
+  .tabs { overflow-x: auto }
+  .tabs button { white-space: nowrap; flex: none; min-height: 44px; padding: 10px 11px }
+  .daig button { flex: 1 1 100% }
+  .khn button { min-height: 40px; flex: 1 1 30% }
+  .segcd { display: grid; grid-template-columns: 1fr 1fr; width: 100% }
+  .segcd button { min-height: 40px }
+  .mtl { max-width: 40vw }
 }
 
 /* Điện thoại: thanh đầu xanh, menu cố định ở đáy, ô lọc có nhãn phía trên */
