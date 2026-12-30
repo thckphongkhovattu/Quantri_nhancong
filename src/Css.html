@@ -808,4 +808,30 @@ dialog.lon .hoiv input { flex: none; margin-top: 3px }
 /* Phân quyền: ba ô Vai trò, Nhóm, Tổ xuống dòng khi hẹp */
 .split>div { min-width: 0 }
 .split .bar label, .split .bar label :is(input,select) { min-width: 0; max-width: 100% }
+/* Dashboard, khối Chi tiết: thẻ tổ, nhóm xếp một hàng. Số cột --cot, lớp rong do xepThe đặt. Dòng của các thẻ thẳng nhau nhờ subgrid. Chỉ dùng ba cỡ chữ 12, 14, 16 */
+.cthe { display: grid; grid-template-columns: repeat(var(--cot,1),minmax(0,1fr)); gap: 12px }
+.tto { display: grid; grid-template-columns: minmax(0,1fr); grid-row: span 5; grid-template-rows: auto auto auto auto auto; grid-template-rows: subgrid; row-gap: 6px; align-content: start; min-width: 0; padding: 10px 12px !important; background: linear-gradient(180deg,var(--troi),#fff 72px) !important }
+.tto h4 { margin: 0; font-size: 14px; line-height: 18px; overflow-wrap: anywhere }
+.tto .dau>div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; min-height: 22px }
+.tto :is(.phu,dt,.pil) { font-size: 12px; line-height: 16px }
+.tto .pil { padding: 2px 8px }
+.tto dl { margin: 0 }
+.tto dt { color: var(--chu2); white-space: nowrap }
+.tto dd { margin: 0; font-size: 14px; line-height: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap }
+.tto .giua { display: flex; gap: 14px; align-items: center }
+.tto .vong { width: 56px; height: 56px }
+.tto .vong b { font-size: 14px }
+.tto .viec { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 20px }
+.tto .viec p { margin: 0; font-size: 14px; line-height: 20px; color: var(--chu2); white-space: nowrap }
+.tto .viec b { color: var(--chu); font-variant-numeric: tabular-nums }
+.tto .so3 { display: flex; justify-content: space-between; gap: 4px; border-block: 1px solid var(--vien); padding: 4px 0 }
+.tto .thanh, .tto .kgio .thanh { height: 6px; margin: 0 0 5px }
+.tto .gloai dl { display: flex; justify-content: space-between; gap: 4px 8px; flex-wrap: wrap }
+.tto .gloai s { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--c); margin-right: 5px }
+.tto .gloai dd { font-size: 12px; line-height: 16px }
+.tto .kgio { margin: 0; padding-top: 6px }
+.tto .kgd { font-size: 14px; line-height: 20px }
+.tto .kgd b { font-size: 16px }
+.tto .kgio dl div { padding: 3px 8px }
+.cthe.rong :is(.so3,.gloai dl) div { display: flex; gap: 6px; align-items: baseline }
 </style>

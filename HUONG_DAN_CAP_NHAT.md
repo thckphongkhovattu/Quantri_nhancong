@@ -120,6 +120,12 @@ Nên điền đủ cột TO trong NHAN_SU trước bước 3, vì tổ của vi�
 
 Quay lại bản cũ: dán lại ba file cũ, đổi tiêu đề NHOM về TO ở ba ô NHAN_SU J1, DINH_MUC K1, VANG_MAT F1 (bản cũ kiểm tra ba ô này), rồi triển khai lại. Cột TO mới để nguyên, bản cũ không dùng tới.
 
+## Đợt 26: các tổ trên một hàng
+Chỉ đổi giao diện, không đổi cột Sheet, không cần chạy `nangCap` (nếu đang chạy đợt 25).
+1. **Apps Script:** dán lại `Css`, `Java`, bấm Ctrl+S, rồi triển khai phiên bản mới như mục B.
+2. **GitHub:** kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
+3. Chờ Cloudflare báo xong, tải lại web bằng Ctrl+F5, mở Dashboard, kéo xuống khối chi tiết theo tổ.
+
 ## A. Đưa lên GitHub
 1. Mở file trong repo, bấm biểu tượng bút chì. Hoặc dùng **Add file → Upload files** như trên.
 2. **Ctrl+A** rồi dán nội dung mới, bấm **Commit changes** vào `main`.
