@@ -11,14 +11,15 @@ const QUYEN_ = ['dashboard', 'xemtatca', 'import', 'theolsx', 'theoviec', 'nhans
 const LOAI_ = ['Hành chính', 'Tăng ca', 'Làm ca'],
   TT_ = ['Chưa bắt đầu', 'Đang làm', 'Hoàn thành', 'Đã xóa', 'Chờ hủy', 'Đã hủy'];
 const LOI_LOAI_ = `Loại giờ phải là ${LOAI_.join(', ')}`;
-// Số thứ tự cột GIAO_VIEC khi đọc bằng r[...]: 0 ID, 1 NGAY, 2 MSNV, 3 HO_TEN, 4 TO, 5 CONG_VIEC, 6 LSX, 7 LOAI_GIO, 8 DK_BAT_DAU, 9 DK_KET_THUC, 10 GHI_CHU,
-// 11 NGUOI_GIAO, 12 LUC_GIAO, 13 BAT_DAU, 14 KET_THUC, 15 SO_PHUT, 16 TRANG_THAI, 17 NGUON, 18 TIEN_DO, 19 GHI_CHU_NV, 20 LY_DO_HUY, 21 CAP_NHAT, 22 TIEU_CHI
+// Số thứ tự cột GIAO_VIEC khi đọc bằng r[...]: 0 ID, 1 NGAY, 2 MSNV, 3 HO_TEN, 4 NHOM, 5 CONG_VIEC, 6 LSX, 7 LOAI_GIO, 8 DK_BAT_DAU, 9 DK_KET_THUC, 10 GHI_CHU,
+// 11 NGUOI_GIAO, 12 LUC_GIAO, 13 BAT_DAU, 14 KET_THUC, 15 SO_PHUT, 16 TRANG_THAI, 17 NGUON, 18 TIEN_DO, 19 GHI_CHU_NV, 20 LY_DO_HUY, 21 CAP_NHAT, 22 TIEU_CHI, 23 TO (tổ lúc giao, chỉ để báo cáo)
+// Trong mã, `to` là NHÓM (cột NHOM, quyết định quyền xem, giao việc, báo vắng, kế hoạch); `toBC` là TỔ (cột TO, chỉ để báo cáo, Dashboard, KPI). Không dùng toBC để xét quyền.
 const COT_GV_ = [
   'ID',
   'NGAY',
   'MSNV',
   'HO_TEN',
-  'TO',
+  'NHOM',
   'CONG_VIEC',
   'LSX',
   'LOAI_GIO',
@@ -36,7 +37,8 @@ const COT_GV_ = [
   'GHI_CHU_NV',
   'LY_DO_HUY',
   'CAP_NHAT',
-  'TIEU_CHI'
+  'TIEU_CHI',
+  'TO'
 ];
 const con_ = r => !!r[0] && r[16] !== TT_[3],
   conLam_ = r => con_(r) && r[16] !== TT_[5]; // con_: dòng chưa xóa; conLam_: chưa xóa và chưa hủy
@@ -62,10 +64,10 @@ const COT_DM_ = [
   'NHAN_SU_TNDH',
   'DINH_MUC_SP',
   'TONG_DINH_MUC',
-  'TO'
+  'NHOM'
 ];
 // Sheet VANG_MAT: mỗi dòng một đợt vắng của một người, tính cả ngày đầu và ngày cuối
-const COT_VANG_ = ['ID', 'TU_NGAY', 'DEN_NGAY', 'MSNV', 'HO_TEN', 'TO', 'LY_DO', 'NGUOI_BAO', 'LUC_BAO'];
+const COT_VANG_ = ['ID', 'TU_NGAY', 'DEN_NGAY', 'MSNV', 'HO_TEN', 'NHOM', 'LY_DO', 'NGUOI_BAO', 'LUC_BAO'];
 // So chữ không tính dấu, hoa thường, khoảng trắng thừa: "tang ca" là "Tăng ca"
 const tron_ = s =>
   String(s ?? '')
@@ -273,24 +275,31 @@ function phanLoai_(ds) {
   });
   return kq;
 }
-/** Thêm dòng vào cuối GIAO_VIEC bằng một lần setValues. Gọi trong khoa_. Trả số dòng sheet của dòng đầu tiên vừa thêm. */
-function themGV_(s, v) {
-  const cuoi = s.getLastRow(),
+/** Thêm dòng vào cuối GIAO_VIEC bằng một lần setValues; cột TO lấy tổ hiện tại của người làm. ns: các dòng NHAN_SU. Gọi trong khoa_. Trả số dòng sheet của dòng đầu tiên vừa thêm. */
+function themGV_(s, v, ns = rows('NHAN_SU')) {
+  const nv = bangTK_(ns),
+    cuoi = s.getLastRow(),
     thieu = cuoi + v.length - s.getMaxRows();
   if (thieu > 0) s.insertRowsAfter(s.getMaxRows(), thieu); // sheet hết dòng trống
   [
     [5, 3],
     [9, 2],
     [14, 2],
-    [23, 1]
-  ].forEach(([c, k]) => s.getRange(cuoi + 1, c, v.length, k).setNumberFormat('@')); // giữ tổ, mã LSX, giờ, tiêu chí dạng chữ
-  s.getRange(cuoi + 1, 1, v.length, COT_GV_.length).setValues(v.map(r => r.concat(Array(COT_GV_.length - r.length).fill('')))); // các cột nhân viên báo để trống
+    [23, 2]
+  ].forEach(([c, k]) => s.getRange(cuoi + 1, c, v.length, k).setNumberFormat('@')); // giữ nhóm, mã LSX, giờ, tiêu chí, tổ dạng chữ
+  s.getRange(cuoi + 1, 1, v.length, COT_GV_.length).setValues(
+    v.map(r => {
+      const d = r.concat(Array(COT_GV_.length - r.length).fill('')); // các cột nhân viên báo để trống
+      d[23] = d[23] || nv.get(ma(r[2]))?.toBC || '';
+      return d;
+    })
+  );
   return cuoi + 1;
 }
 const idGV_ = () => 'G' + uid().slice(0, 12),
   ngayGV_ = d => new Date(d + 'T00:00:00+07:00');
 /** Ghi việc ngoài việc được giao vào GIAO_VIEC, trạng thái Hoàn thành, NGUON là Tự ghi. Dòng đã có thì bỏ qua, không đổi giờ đã lưu. */
-function ghi_(u, ds) {
+function ghi_(u, ds, ns) {
   const s = sheetGV_();
   return khoa_(() => {
     const { moi, trung, khac, giao, chong } = phanLoai_(ds),
@@ -317,7 +326,8 @@ function ghi_(u, ds) {
           phutCong_(x.loai, x.bd, x.kt),
           TT_[2],
           TU_GHI_
-        ])
+        ]),
+        ns
       );
     return { luu: moi.length, trung, khac, giao, chong };
   });
@@ -333,7 +343,7 @@ const tieuChiSan_ = ds => {
   const m = new Map(ds.map(x => [tron_(x.ten), x.tieuChi]));
   return viec => m.get(tron_(viec)) || '';
 };
-// Bản nhớ tạm dùng chung nên giữ kế hoạch của mọi tổ, lọc theo người xem sau khi đọc
+// Bản nhớ tạm dùng chung nên giữ kế hoạch của mọi nhóm, lọc theo người xem sau khi đọc
 const keHoach_ = (u, d, moi) =>
   nho_('dm_kh2_' + d, moi, () =>
     docNgay_('KE_HOACH', 8, d, d)
@@ -382,18 +392,21 @@ function setup() {
     'Đang dùng',
     m === ADMIN ? 'giaoviec,tongquan,dashboard,xemtatca' : 'giaoviec,tongquan',
     m === ADMIN ? 1 : '',
+    '',
     ''
   ]);
   ns.clearContents();
-  ns.getRange(1, 1, 1, 10).setValues([['STT', 'MSNV', 'HO_TEN', 'PASS', 'THOIGIAN_TAO', 'VAI_TRO', 'TRANG_THAI', 'QUYEN', 'DOI_MK', 'TO']]);
-  ns.getRange(2, 1, out.length, 10).setValues(out);
+  ns.getRange(1, 1, 1, 11).setValues([['STT', 'MSNV', 'HO_TEN', 'PASS', 'THOIGIAN_TAO', 'VAI_TRO', 'TRANG_THAI', 'QUYEN', 'DOI_MK', 'NHOM', 'TO']]);
+  ns.getRange(2, 1, out.length, 11).setValues(out);
   ns.getRange('E:E').setNumberFormat('HH:mm dd/MM/yyyy');
   Logger.log('Mật khẩu tạm của ' + ADMIN + ': ' + temp);
 }
 
 /**
  * Nâng cấp Sheet. Chủ file chạy một lần trong trình soạn thảo, chạy lại không sao.
- * Thêm cột J (TO) của NHAN_SU, sheet GIAO_VIEC hoặc cột còn thiếu của nó, hàng tiêu đề của LOG,
+ * NHAN_SU: cột J là NHOM (tên cũ TO được đổi), cột K là TO, thiếu thì thêm. Tiêu đề TO cũ của GIAO_VIEC (E), KE_HOACH (E), DINH_MUC (K), VANG_MAT (F) đổi thành NHOM, dữ liệu giữ nguyên.
+ * Cột TO ở cuối GIAO_VIEC: tổ lúc giao; dòng cũ điền theo cột K hiện nay.
+ * Thêm sheet GIAO_VIEC hoặc cột còn thiếu của nó, hàng tiêu đề của LOG,
  * Leader và Quản lý trong danh sách thả xuống của VAI_TRO nếu có; cố định hàng tiêu đề và các cột đầu.
  * Tạo sheet CAI_DAT nếu chưa có, để chủ file nhập chi phí nhân công; thêm dòng DON_GIA_GIO_DM vào sheet đó.
  * Tạo sheet DINH_MUC (kế hoạch và định mức theo tháng) nếu chưa có. Sheet Data_Kế hoạch không bị đụng tới.
@@ -415,22 +428,42 @@ function nangCap() {
       throw new Error(cho + ' đang có dữ liệu khác. Chuyển sang cột khác rồi chạy lại. Chưa có gì bị đổi.');
     return true;
   };
-  const canTo = can(ns, 10, ['TO'], 'Cột J của NHAN_SU');
+  // Trước đợt 25, cột nhóm có tiêu đề là TO. Nhận tiêu đề cũ rồi đổi tên sau khi kiểm tra xong mọi sheet
+  const doi = [],
+    ten = (s, cot, n) => (s && s.getMaxColumns() >= cot + n - 1 ? s.getRange(1, cot, 1, n).getValues()[0] : []),
+    cu = (s, cot, chu) => {
+      const co = s && ['TO', 'TỔ'].includes(to_(ten(s, cot, 1)[0]));
+      if (co) doi.push([s, cot, chu]);
+      return !!co;
+    },
+    canNhom = !cu(ns, 10, 'NHAN_SU') && can(ns, 10, ['NHOM'], 'Cột J của NHAN_SU'),
+    canTo = can(ns, 11, ['TO'], 'Cột K của NHAN_SU');
+  cu(sh('KE_HOACH'), 5, 'KE_HOACH');
   let gv = sh('GIAO_VIEC');
+  cu(gv, 5, 'GIAO_VIEC');
   // Các cột đã có đúng thứ tự thì giữ, chỉ thêm phần còn thiếu ở cuối
   const dauGV = gv ? gv.getRange(1, 1, 1, Math.min(COT_GV_.length, gv.getMaxColumns())).getValues()[0] : [];
+  if (doi.some(x => x[2] === 'GIAO_VIEC')) dauGV[4] = 'NHOM';
   let coGV = 0;
   while (coGV < COT_GV_.length && dauGV[coGV] === COT_GV_[coGV]) coGV++;
   const canGV = !gv || (coGV < COT_GV_.length && can(gv, coGV + 1, COT_GV_.slice(coGV), `Sheet GIAO_VIEC, từ cột ${coGV + 1}`));
   const dm = sh('DINH_MUC');
-  const canDM = !dm || can(dm, 1, COT_DM_, 'Sheet DINH_MUC');
+  const cuDM = ten(dm, 1, COT_DM_.length).join() === COT_DM_.map((x, i) => (i === 10 ? 'TO' : x)).join() && cu(dm, 11, 'DINH_MUC'),
+    canDM = !dm || (!cuDM && can(dm, 1, COT_DM_, 'Sheet DINH_MUC'));
   let vm = sh('VANG_MAT');
-  const canVM = !vm || can(vm, 1, COT_VANG_, 'Sheet VANG_MAT');
-  if (canTo) {
-    if (ns.getMaxColumns() < 10) ns.insertColumnsAfter(ns.getMaxColumns(), 10 - ns.getMaxColumns());
-    ns.getRange(1, 10, ns.getMaxRows(), 1).setNumberFormat('@'); // tổ "1/2" không thành ngày
-    ns.getRange(1, 10, 1, 1).setValues([['TO']]);
-  }
+  const cuVM = ten(vm, 1, COT_VANG_.length).join() === COT_VANG_.map((x, i) => (i === 5 ? 'TO' : x)).join() && cu(vm, 6, 'VANG_MAT'),
+    canVM = !vm || (!cuVM && can(vm, 1, COT_VANG_, 'Sheet VANG_MAT'));
+  // Từ đây mới bắt đầu sửa
+  doi.forEach(([s, cot]) => s.getRange(1, cot, 1, 1).setValues([['NHOM']]));
+  [
+    [canNhom, 10, 'NHOM'],
+    [canTo, 11, 'TO']
+  ].forEach(([them, cot, chu]) => {
+    if (!them) return;
+    if (ns.getMaxColumns() < cot) ns.insertColumnsAfter(ns.getMaxColumns(), cot - ns.getMaxColumns());
+    ns.getRange(1, cot, ns.getMaxRows(), 1).setNumberFormat('@'); // nhóm "1/2" không thành ngày
+    ns.getRange(1, cot, 1, 1).setValues([[chu]]);
+  });
   const o = ns.getRange('F2').getDataValidation();
   if (o && o.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST) {
     const [ds, hien] = o.getCriteriaValues();
@@ -453,8 +486,8 @@ function nangCap() {
       [9, 2],
       [14, 2],
       [20, 2],
-      [23, 1]
-    ].forEach(([c, k]) => gv.getRange(2, c, n() - 1, k).setNumberFormat('@')); // tổ, tên việc, mã LSX, giờ, ghi chú, tiêu chí giữ dạng chữ
+      [23, 2]
+    ].forEach(([c, k]) => gv.getRange(2, c, n() - 1, k).setNumberFormat('@')); // nhóm, tên việc, mã LSX, giờ, ghi chú, tiêu chí, tổ giữ dạng chữ
     gv.getRange(2, 19, n() - 1, 1).setNumberFormat('0');
     gv.getRange(2, 22, n() - 1, 1).setNumberFormat('HH:mm dd/MM/yyyy');
     // Theo LSX, Theo công việc nay là quyền riêng: Leader đang dùng được thì giữ. Chỉ làm một lần, cùng lúc thêm cột NGUON.
@@ -508,7 +541,7 @@ function nangCap() {
     vm.getRange(1, 1, 1, C).setValues([COT_VANG_]).setFontWeight('bold');
     if (n > 0) {
       vm.getRange(2, 2, n, 2).setNumberFormat('dd/MM/yyyy');
-      vm.getRange(2, 6, n, 2).setNumberFormat('@'); // tổ, lý do giữ dạng chữ
+      vm.getRange(2, 6, n, 2).setNumberFormat('@'); // nhóm, lý do giữ dạng chữ
       vm.getRange(2, 9, n, 1).setNumberFormat('HH:mm dd/MM/yyyy');
     }
   }
@@ -538,8 +571,11 @@ function nangCap() {
     s.setFrozenRows(1);
     if (c) s.setFrozenColumns(c);
   });
+  const nsMoi = rows('NHAN_SU'),
+    nhieu = [...toCuaNhom_(nsMoi).values()].filter(x => x.to.length > 1),
+    chua = dsTK_(nsMoi).filter(x => x.active && !x.full && !x.toBC);
   Logger.log(
-    `Đã nâng cấp. NHAN_SU: ${canTo ? 'thêm cột TO' : 'đã có cột TO'}. GIAO_VIEC: ${!canGV ? 'đã đủ cột' : coGV ? 'thêm cột ' + COT_GV_.slice(coGV).join(', ') : 'vừa tạo'}. CAI_DAT: ${canCD ? 'vừa tạo, hãy nhập chi phí ngày công vào ô B2' : chiPhi_() ? 'đã có chi phí ngày công' : 'chưa có chi phí ngày công ở ô B2'}${canDG ? `, thêm dòng ${MUC_DG_}` : ''}. DINH_MUC: ${canDM ? 'vừa tạo' : 'đã có'}. VANG_MAT: ${canVM ? 'vừa tạo' : 'đã có'}. ${bo.doi ? `Tính lại ${bo.doi} dòng GIAO_VIEC. ` : ''}${bo.nhac.length ? `Cần xem lại ${bo.nhac.length} chỗ: ${bo.nhac.slice(0, 10).join('; ')}. ` : ''}` +
+    `Đã nâng cấp. NHAN_SU: ${canNhom ? 'thêm cột NHOM' : 'đã có cột NHOM'}, ${canTo ? 'thêm cột TO' : 'đã có cột TO'}. ${doi.length ? `Đổi tiêu đề TO thành NHOM ở ${doi.map(x => x[2]).join(', ')}. ` : ''}${nhieu.length ? `Nhóm đang nằm ở nhiều tổ: ${nhieu.map(x => `${x.ten} (${x.to.join(', ')})`).join('; ')}. ` : ''}${chua.length ? `Chưa có tổ: ${ke_(chua, x => `${x.msnv} ${x.ten}`)}. ` : ''}GIAO_VIEC: ${!canGV ? 'đã đủ cột' : coGV ? 'thêm cột ' + COT_GV_.slice(coGV).join(', ') : 'vừa tạo'}. CAI_DAT: ${canCD ? 'vừa tạo, hãy nhập chi phí ngày công vào ô B2' : chiPhi_() ? 'đã có chi phí ngày công' : 'chưa có chi phí ngày công ở ô B2'}${canDG ? `, thêm dòng ${MUC_DG_}` : ''}. DINH_MUC: ${canDM ? 'vừa tạo' : 'đã có'}. VANG_MAT: ${canVM ? 'vừa tạo' : 'đã có'}. ${bo.doi ? `Tính lại ${bo.doi} dòng GIAO_VIEC. ` : ''}${bo.nhac.length ? `Cần xem lại ${bo.nhac.length} chỗ: ${bo.nhac.slice(0, 10).join('; ')}. ` : ''}` +
       (!chep
         ? 'Không có sheet DATA.'
         : `DATA có ${chep.tong} dòng: chép ${chep.moi} dòng sang GIAO_VIEC, ${chep.da} dòng đã có, ${chep.hong} dòng thiếu ngày hoặc MSNV nên không chép. ${chep.hong ? 'Sửa các dòng thiếu rồi chạy lại trước khi xóa DATA.' : 'Có thể xóa sheet DATA.'}`)
@@ -607,7 +643,7 @@ const to_ = s =>
   String(s || '')
     .normalize('NFC')
     .replace(/\s+/g, '')
-    .toUpperCase(); // so tên tổ không tính khoảng trắng và hoa thường: "H.VŨ" và "H. Vũ" là một. Giao diện có hàm chuanTo cùng quy tắc
+    .toUpperCase(); // so tên nhóm không tính khoảng trắng và hoa thường: "H.VŨ" và "H. Vũ" là một. Giao diện có hàm chuanTo cùng quy tắc
 // Chưa có mật khẩu: đăng nhập lần đầu bằng MSNV và phải đổi ngay. Ô PASS không phải mã băm (ví dụ số 1) tính là chưa có mật khẩu.
 // full: toàn quyền, gồm Admin và Quản lý. cap: quyền ghi ở cột QUYEN. quyen: cap cộng quyền có sẵn theo vai trò
 const taiKhoan = (r, row) => {
@@ -630,7 +666,8 @@ const taiKhoan = (r, row) => {
     cap,
     quyen: [...new Set([...(SAN_[r[5]] || SAN_.User), ...cap])],
     doiMK: !!r[8] || !pass,
-    to: String(r[9] || '').trim()
+    to: String(r[9] || '').trim(), // nhóm
+    toBC: String(r[10] || '').trim() // tổ, chỉ để báo cáo
   };
 };
 /** Mọi tài khoản trong NHAN_SU; bangTK_: tra theo MSNV. ns: các dòng của sheet. */
@@ -644,24 +681,24 @@ const coImport_ = u => u.full || (u.leader && u.quyen.includes('import') && !!u.
 const coNhanSu_ = u => u.full || (u.leader && u.quyen.includes('nhansu') && !!u.to);
 const coKeHoach_ = u => u.full || u.quyen.includes('kehoach');
 const cungTo_ = (u, x) => !!u.to && to_(u.to) === to_(x.to);
-/** Người x có thuộc phạm vi quản lý của u không: toàn quyền, hoặc cùng tổ. */
+/** Người x có thuộc phạm vi quản lý của u không: toàn quyền, hoặc cùng nhóm. */
 const quanLy_ = (u, x) => u.full || (!!x && cungTo_(u, x));
 const canGiao_ = (u, lam = 'giao việc') => {
-  if (!coGiao_(u)) throw new Error(`Bạn chưa được ${lam}: cần vai trò Leader có tổ, hoặc Quản lý.`);
+  if (!coGiao_(u)) throw new Error(`Bạn chưa được ${lam}: cần vai trò Leader có nhóm, hoặc Quản lý.`);
 };
 const canImport_ = u => {
-  if (!coImport_(u)) throw new Error('Bạn chưa được cấp quyền import, hoặc chưa được gán tổ.');
+  if (!coImport_(u)) throw new Error('Bạn chưa được cấp quyền import, hoặc chưa được gán nhóm.');
 };
 const canNhanSu_ = u => {
-  if (!coNhanSu_(u)) throw new Error('Bạn chưa được cấp quyền thêm nhân sự, hoặc chưa được gán tổ.');
+  if (!coNhanSu_(u)) throw new Error('Bạn chưa được cấp quyền thêm nhân sự, hoặc chưa được gán nhóm.');
 };
 const canKeHoach_ = u => {
   if (!coKeHoach_(u)) throw new Error('Bạn chưa được cấp quyền Kế hoạch.');
 };
 /** Lý do không ghi được việc cho người x (MSNV m), hoặc chuỗi rỗng. */
 const loiNguoi_ = (u, x, m) =>
-  !x ? 'Không có MSNV ' + m : !quanLy_(u, x) ? `MSNV ${m} không thuộc tổ của bạn` : !x.active ? `Tài khoản ${m} đã khóa` : '';
-/** Kế hoạch của tổ nào chỉ tổ đó thấy; Admin, Quản lý thấy tất cả. Dòng KE_HOACH để trống cột TO là chưa phân tổ, tổ nào cũng thấy. Mọi chỗ trả hoặc nhận LSX theo KE_HOACH phải qua hàm này. */
+  !x ? 'Không có MSNV ' + m : !quanLy_(u, x) ? `MSNV ${m} không thuộc nhóm của bạn` : !x.active ? `Tài khoản ${m} đã khóa` : '';
+/** Kế hoạch của nhóm nào chỉ nhóm đó thấy; Admin, Quản lý thấy tất cả. Dòng KE_HOACH để trống cột NHOM là chưa phân nhóm, nhóm nào cũng thấy. Mọi chỗ trả hoặc nhận LSX theo KE_HOACH phải qua hàm này. */
 const thayKH_ = (u, to) => u.full || !to_(to) || cungTo_(u, { to });
 const need_ = (u, q) => {
   if (!u.full && !u.quyen.includes(q)) throw new Error('Bạn chưa được cấp quyền này.');
@@ -695,9 +732,9 @@ function donGiaGio_() {
   const r = sh('CAI_DAT') && rows('CAI_DAT').find(x => x[0] === MUC_DG_);
   return (r && docTien_(r[1])) || chiPhi_() / 8;
 }
-/** Báo cáo: Admin, Quản lý và người có xemtatca xem mọi người, còn lại xem cả tổ mình; chưa có tổ thì chỉ xem mình. */
+/** Báo cáo: Admin, Quản lý và người có xemtatca xem mọi người, còn lại xem cả nhóm mình; chưa có nhóm thì chỉ xem mình. */
 /**
- * Định mức và giờ thực tế của các LSX có việc trong khoảng đang xem. giao: việc trong khoảng; ca: việc của trọn các tháng đó, mọi tổ.
+ * Định mức và giờ thực tế của các LSX có việc trong khoảng đang xem. giao: việc trong khoảng; ca: việc của trọn các tháng đó, mọi nhóm.
  * Trả [{k: mã LSX theo tron_, ten, dm: tổng định mức (đồng), sp: số dòng DINH_MUC, co: số dòng đã có định mức, phut: phút của việc đã kết thúc}]. Chỉ gửi cho Admin, Quản lý.
  */
 function chiPhiLSX_(giao, ca, p, ql) {
@@ -784,7 +821,7 @@ function baoCao_(u, ns, p) {
   return {
     giao,
     lan: lanGiao_(giao.map(x => x.lsx)),
-    nv: nhom.map(x => ({ msnv: x.msnv, ten: x.ten, to: x.to, active: x.active, ql: laQL_(x) })),
+    nv: nhom.map(x => ({ msnv: x.msnv, ten: x.ten, to: x.to, toBC: x.toBC, active: x.active, ql: laQL_(x) })),
     tong: nhom.filter(x => x.active).length,
     vang: vangCua_(xem, p.tu, p.den),
     ...(ca ? { gia: donGiaGio_(), lsx: chiPhiLSX_(giao, doc, p, new Set(nhom.filter(laQL_).map(x => x.msnv))) } : {}),
@@ -816,8 +853,9 @@ const gon_ = r => ({
   td: r[17] === TU_GHI_ ? 100 : tienDo_(r[18]) || 0,
   gn: String(r[19] ?? ''),
   lh: String(r[20] ?? ''),
-  tc: String(r[22] ?? '')
-}); // tiến độ, ghi chú nhân viên, lý do hủy, tiêu chí hoàn thành
+  tc: String(r[22] ?? ''),
+  toBC: String(r[23] ?? '').trim()
+}); // tiến độ, ghi chú nhân viên, lý do hủy, tiêu chí hoàn thành, tổ lúc giao
 /**
  * Lần giao của LSX. Một lần giao: các dòng cùng LSX, cùng ngày làm, được giao trong một lượt bấm (cùng LUC_GIAO), dù cho nhiều người.
  * Việc đã hủy, đã xóa và việc tự ghi không tính. Tính từ các cột đang có, không lưu thêm cột.
@@ -941,7 +979,7 @@ function timGiao_(s, id, dong) {
   if (i < 0) throw new Error('Việc này không còn trong sheet. Bấm Làm mới.');
   return doc(i + 2);
 }
-/** Việc của người đăng nhập trong ngày, kèm việc hôm trước còn dở hoặc làm qua đêm. to: việc trong ngày của người cùng tổ, chỉ để xem. */
+/** Việc của người đăng nhập trong ngày, kèm việc hôm trước còn dở hoặc làm qua đêm. to: việc trong ngày của người cùng nhóm, chỉ để xem. */
 function cuaToi_(u, ns, { ngay }) {
   kiemNgay_({ ngay });
   need_(u, 'giaoviec');
@@ -1007,7 +1045,7 @@ function dsGiao_(u, ns, p) {
     nv: nv.filter(x => x.active).map(x => ({ msnv: x.msnv, ten: x.ten, to: x.to, ql: laQL_(x) })),
     viec: viec_(p.moi),
     lsx,
-    cacTo: cacTo_(ns), // mọi tổ, để mã viết tắt và màu của tổ giống nhau ở mọi tài khoản
+    cacTo: cacTo_(ns), // mọi nhóm, để mã viết tắt và màu của nhóm giống nhau ở mọi tài khoản
     thang // LSX của cả tháng, để giao việc ngoài kế hoạch của ngày
   };
 }
@@ -1071,7 +1109,7 @@ function kiemGiao_(u, ns, dong, giu) {
             ? 'Chỉ điền LSX hoặc CONG_VIEC, không điền cả hai'
             : !v
               ? lsx
-                ? `LSX ${lsx} không có trong kế hoạch ngày này hoặc tháng này${u.full ? '' : ' của tổ bạn'}`
+                ? `LSX ${lsx} không có trong kế hoạch ngày này hoặc tháng này${u.full ? '' : ' của nhóm bạn'}`
                 : `Không có công việc "${cv || ''}"`
               : !L
                 ? LOI_LOAI_
@@ -1097,7 +1135,7 @@ function kiemGiao_(u, ns, dong, giu) {
   });
   return { ds, loi };
 }
-/* ---- Báo vắng: sheet VANG_MAT. Leader báo cho người trong tổ; Quản lý, Admin báo cho mọi người ---- */
+/* ---- Báo vắng: sheet VANG_MAT. Leader báo cho người trong nhóm; Quản lý, Admin báo cho mọi người ---- */
 /** Mọi đợt vắng, nhớ tạm 2 phút; báo, sửa, xóa hoặc sửa tay trên Sheet thì bỏ bản nhớ ngay. Chưa có sheet thì coi như không ai vắng. Dòng thiếu MSNV hoặc ngày sai thì bỏ qua. */
 const vang_ = moi =>
   nho_('vang', moi, () =>
@@ -1130,7 +1168,7 @@ const loiVang_ = (tra, x, d) => {
   const v = tra(x.msnv, d);
   return v ? `${x.ten} (${x.msnv}) vắng ${chuVang_(v)}, không giao việc được` : '';
 };
-/** Các đợt vắng có ngày nằm trong khoảng, của những người trong Set co. Không gửi lý do: màn hình báo cáo, Tổ của tôi mở cho cả User. */
+/** Các đợt vắng có ngày nằm trong khoảng, của những người trong Set co. Không gửi lý do: màn hình báo cáo, Nhóm của tôi mở cho cả User. */
 const vangCua_ = (co, tu, den) =>
   vang_()
     .filter(x => x.tu <= den && x.den >= tu && co.has(x.msnv))
@@ -1168,7 +1206,7 @@ function dsVang_(u, ns, p) {
 function timVang_(u, nv, id) {
   const x = id && vang_(true).find(v => v.id === String(id));
   if (!x) throw new Error('Đợt vắng này không còn trong sheet. Bấm Làm mới.');
-  if (!u.full && !quanLy_(u, nv.get(x.msnv))) throw new Error('Người này không thuộc tổ của bạn.');
+  if (!u.full && !quanLy_(u, nv.get(x.msnv))) throw new Error('Người này không thuộc nhóm của bạn.');
   return x;
 }
 /**
@@ -1263,7 +1301,7 @@ function xoaVang_(u, ns, p) {
   log(u.msnv, `Xóa báo vắng: ${x.msnv} ${x.ten} ${chuVang_(x)}${x.lyDo ? `, lý do: ${x.lyDo}` : ''}`);
   return { xoa: 1, ban: ban_() };
 }
-/** Bổ sung n dòng VANG_MAT sửa tay từ dòng dau: ID, ngày cuối còn trống, họ tên và tổ theo MSNV. Gọi trong khoa_. Trả các chỗ cần xem lại. */
+/** Bổ sung n dòng VANG_MAT sửa tay từ dòng dau: ID, ngày cuối còn trống, họ tên và nhóm theo MSNV. Gọi trong khoa_. Trả các chỗ cần xem lại. */
 function dienVang_(s, dau, n) {
   const v = s.getRange(dau, 1, n, 6).getValues(),
     nv = bangTK_(rows('NHAN_SU')),
@@ -1350,9 +1388,10 @@ function giao_(u, ns, p) {
         '',
         '',
         '',
-        x.tieuChi
+        x.tieuChi,
+        x.x.toBC
       ]),
-      dau = themGV_(s, v);
+      dau = themGV_(s, v, ns);
     return v.map((r, i) => {
       r.dong = dau + i;
       return gon_(r);
@@ -1391,7 +1430,7 @@ function timViecTep_(u, nv, ngay) {
     if (!ngayDung_(d)) return 'Ngày không hợp lệ';
     const x = nv.get(ma(m));
     if (!x) return 'Không có MSNV ' + m;
-    if (!quanLy_(u, x)) return `MSNV ${m} không thuộc tổ của bạn`;
+    if (!quanLy_(u, x)) return `MSNV ${m} không thuộc nhóm của bạn`;
     const k = khoa(d, m, cv, lsx, lg),
       tim = id ? [theoID.get(String(id))].filter(Boolean) : (theoKhoa.get(k) || []).filter(r => !dk || gioO_(r[8]) === dk),
       r = tim[0];
@@ -1531,10 +1570,10 @@ function danhDau_(v) {
       ? false
       : null;
 }
-/** Người đăng nhập có được đổi việc này không: đúng tổ, và việc giao đã xong thì chỉ Quản lý, Admin. Việc tự ghi thì Leader sửa được. */
+/** Người đăng nhập có được đổi việc này không: đúng nhóm, và việc giao đã xong thì chỉ Quản lý, Admin. Việc tự ghi thì Leader sửa được. */
 function suaDuoc_(u, ns, r) {
   const x = find_(r[2], ns);
-  if (!coGiao_(u) || !quanLy_(u, x)) throw new Error('Việc này không thuộc tổ của bạn.');
+  if (!coGiao_(u) || !quanLy_(u, x)) throw new Error('Việc này không thuộc nhóm của bạn.');
   if (r[16] === TT_[3]) throw new Error('Việc này đã bị xóa. Bấm Làm mới.');
   if (!u.full && r[16] === TT_[2] && r[17] !== TU_GHI_) throw new Error('Việc đã hoàn thành. Chỉ Quản lý hoặc Admin sửa, xóa được.');
 }
@@ -1602,6 +1641,7 @@ function suaGiao_(u, ns, p) {
       r[2] = Number(x.x.msnv);
       r[3] = x.x.ten;
       r[4] = x.x.to;
+      r[23] = x.x.toBC;
     }
     r[5] = x.viec;
     r[6] = x.lsx;
@@ -1614,7 +1654,7 @@ function suaGiao_(u, ns, p) {
     if (l) throw new Error(l + '.');
     s.getRange(r.dong, 5, 1, 3).setNumberFormat('@');
     s.getRange(r.dong, 9, 1, 2).setNumberFormat('@');
-    s.getRange(r.dong, 23, 1, 1).setNumberFormat('@');
+    s.getRange(r.dong, 23, 1, 2).setNumberFormat('@');
     return [ghiGiao_(s, r), cu];
   });
   const ta = x =>
@@ -1725,7 +1765,7 @@ function doiNhieu_(s, viec, doi) {
  * Nhân viên cập nhật việc của mình, một hoặc nhiều việc. p.viec: [{id,dong}]. p.lam:
  * 'bd', 'kt' lấy giờ máy chủ; 'gio' dùng p.bd, p.kt nhập tay; 'td' tiến độ p.td; 'gc' ghi chú p.gc; 'huy' báo hủy với p.lyDo; 'rut' rút yêu cầu hủy.
  * 'kt', 'gio', 'td' nhận kèm p.td, p.gc. Kết thúc khi tiến độ dưới 100% bắt buộc có ghi chú; ghi chú gửi kèm chỉ áp cho việc dưới 100% khi làm hàng loạt.
- * p.giup: Leader, Quản lý bấm 'bd' hoặc 'kt' giúp người trong tổ, cùng quy tắc ngày và giờ; có ghi LOG.
+ * p.giup: Leader, Quản lý bấm 'bd' hoặc 'kt' giúp người trong nhóm, cùng quy tắc ngày và giờ; có ghi LOG.
  * Trả {list: các việc làm được, loi: [[id, lý do]]}.
  */
 function capNhat_(u, ns, p) {
@@ -1750,7 +1790,7 @@ function capNhat_(u, ns, p) {
     const x = gon_(r),
       tg = x.tg;
     if (x.tt === 3 || (!giup && x.msnv !== u.msnv)) return 'Việc này không còn giao cho bạn. Bấm Làm mới.';
-    if (giup && !quanLy_(u, nv.get(x.msnv))) return 'Việc này không thuộc tổ của bạn.';
+    if (giup && !quanLy_(u, nv.get(x.msnv))) return 'Việc này không thuộc nhóm của bạn.';
     if (x.tt === 5) return 'Việc đã hủy.';
     if (p.lam === 'gc') {
       const c = chu_(p.gc);
@@ -1826,7 +1866,7 @@ function duyetHuy_(u, ns, p) {
     nv = bangTK_(ns),
     lyDo = chu_(p.lyDo);
   const kq = doiNhieu_(s, p.viec, r => {
-    if (!quanLy_(u, nv.get(ma(r[2])))) return 'Việc này không thuộc tổ của bạn.';
+    if (!quanLy_(u, nv.get(ma(r[2])))) return 'Việc này không thuộc nhóm của bạn.';
     if (r[16] !== TT_[4]) return 'Việc này không còn chờ hủy. Bấm Làm mới.';
     if (p.duyet === true) r[16] = TT_[5];
     else {
@@ -1910,7 +1950,8 @@ function luu_(u, ns, p) {
       loai,
       viec: theoLSX ? SX_ : ten,
       lsx: theoLSX ? ten : ''
-    }))
+    })),
+    ns
   );
   kq.giao = kq.giao.map(x => x[1]);
   log(u.msnv, `Tự ghi ngày ${p.ngay}, ${theoLSX ? 'theo LSX' : 'theo công việc'}: thêm ${kq.luu}, trùng ${kq.trung}`);
@@ -1918,7 +1959,7 @@ function luu_(u, ns, p) {
 }
 /**
  * Import hàng loạt. p.dong: [[số dòng Excel, ngày, MSNV, LSX hoặc công việc, giờ bắt đầu, giờ kết thúc, loại giờ]]. p.thu: chỉ kiểm tra, không ghi.
- * Mọi điều kiện, gồm tổ của từng nhân viên, đều kiểm tra lại ở đây.
+ * Mọi điều kiện, gồm nhóm của từng nhân viên, đều kiểm tra lại ở đây.
  */
 function nhap_(u, ns, p) {
   nhapKQ_(u, p.kieu);
@@ -1945,7 +1986,7 @@ function nhap_(u, ns, p) {
         : loiNguoi_(u, x, m) ||
           (!v
             ? theoLSX
-              ? `LSX ${gt} không có trong kế hoạch ngày này${u.full ? '' : ' của tổ bạn'}`
+              ? `LSX ${gt} không có trong kế hoạch ngày này${u.full ? '' : ' của nhóm bạn'}`
               : `Không có công việc "${gt}"`
             : !L
               ? LOI_LOAI_
@@ -1965,7 +2006,7 @@ function nhap_(u, ns, p) {
     const k = phanLoai_(ds);
     return { moi: k.moi.length, trung: k.trung, khac: k.khac.length, chong: k.chong, loi: daGiao(k) };
   }
-  const kq = ds.length ? ghi_(u, ds) : { luu: 0, trung: 0, khac: [], giao: [], chong: [] };
+  const kq = ds.length ? ghi_(u, ds, ns) : { luu: 0, trung: 0, khac: [], giao: [], chong: [] };
   log(
     u.msnv,
     `Import ${theoLSX ? 'theo LSX' : 'theo công việc'}: thêm ${kq.luu}, trùng ${kq.trung}, lỗi ${loi.length + kq.giao.length}, cho ${new Set(ds.map(x => x.msnv)).size} người`
@@ -1979,8 +2020,8 @@ function nhom_(u, ns) {
     .filter(x => x.active && quanLy_(u, x))
     .map(x => ({ msnv: x.msnv, ten: x.ten }));
 }
-/* ---- Nhân sự trong tổ: Leader có quyền nhansu thêm người vào tổ mình; Admin, Quản lý thêm vào tổ bất kỳ ---- */
-/** Tên tổ đang dùng, mỗi tổ một cách viết (cách viết gặp trước). */
+/* ---- Nhân sự trong nhóm: Leader có quyền nhansu thêm người vào nhóm mình; Admin, Quản lý thêm vào nhóm bất kỳ ---- */
+/** Tên nhóm đang dùng, mỗi nhóm một cách viết (cách viết gặp trước). */
 const cacTo_ = ns =>
   [
     ...ns
@@ -1990,17 +2031,36 @@ const cacTo_ = ns =>
       .reduce((m, t) => (m.has(to_(t)) ? m : m.set(to_(t), t)), new Map())
       .values()
   ].sort();
+/** Tên tổ đang có ở cột TO của NHAN_SU. App chỉ ghi các tên này, vì cột đó là danh sách thả xuống. */
+const cacToBC_ = ns => [...new Set(dsTK_(ns).map(x => x.toBC).filter(String))].sort();
+/** Các tổ của từng nhóm: khóa to_ -> {ten: tên nhóm, to: [tổ]}. Nhóm chỉ có một tổ thì người mới vào nhóm nhận tổ đó. */
+const toCuaNhom_ = ns => {
+  const m = new Map();
+  dsTK_(ns).forEach(x => {
+    if (!x.to || !x.toBC) return;
+    const k = to_(x.to);
+    if (!m.has(k)) m.set(k, { ten: x.to, to: [] });
+    if (!m.get(k).to.includes(x.toBC)) m.get(k).to.push(x.toBC);
+  });
+  return m;
+};
+const motTo_ = (m, nhom) => {
+  const x = m.get(to_(nhom));
+  return x && x.to.length === 1 ? x.to[0] : '';
+};
 function nhanSu_(u, ns) {
   canNhanSu_(u);
   return {
     cacTo: cacTo_(ns),
+    cacToBC: cacToBC_(ns),
     nv: dsTK_(ns)
       .filter(x => quanLy_(u, x))
-      .map(x => ({ msnv: x.msnv, ten: String(x.ten), to: x.to, vaiTro: vaiTro_(x), active: x.active, coMK: !!x.pass }))
+      .map(x => ({ msnv: x.msnv, ten: String(x.ten), to: x.to, toBC: x.toBC, vaiTro: vaiTro_(x), active: x.active, coMK: !!x.pass }))
   };
 }
-const THIEU_TO_ = 'Chưa có cột TO. Chủ file chạy hàm nangCap trong Apps Script trước.';
-/** Thêm một người. MSNV đã có mà chưa có tổ thì đưa vào tổ, giữ nguyên tên và mật khẩu. Tài khoản mới luôn là User. */
+const coNhom_ = s => ['NHOM', 'TO'].includes(s.getRange('J1').getValue()), // TO: tiêu đề trước đợt 25
+  THIEU_TO_ = 'Cột J của NHAN_SU chưa có tiêu đề NHOM. Chủ file chạy hàm nangCap trong Apps Script trước.';
+/** Thêm một người. MSNV đã có mà chưa có nhóm thì đưa vào nhóm, giữ nguyên tên và mật khẩu. Nhóm chỉ thuộc một tổ thì người mới nhận tổ đó. Tài khoản mới luôn là User. */
 function themNV_(u, _ns, p) {
   canNhanSu_(u);
   const m = String(p.msnv || '').trim(),
@@ -2010,33 +2070,37 @@ function themNV_(u, _ns, p) {
     xin = u.full ? safe(p.to || '') : u.to;
   if (!/^\d{7,8}$/.test(m) || !ten) throw new Error('MSNV gồm 7–8 số, họ tên không để trống.');
   const s = sh('NHAN_SU');
-  if (xin && s.getRange('J1').getValue() !== 'TO') throw new Error(THIEU_TO_);
+  if (xin && !coNhom_(s)) throw new Error(THIEU_TO_);
   const kq = khoa_(() => {
     const ns = rows('NHAN_SU'),
       x = find_(m, ns),
-      to = cacTo_(ns).find(t => to_(t) === to_(xin)) || xin; // tổ đã có thì viết đúng như trong sheet
+      to = cacTo_(ns).find(t => to_(t) === to_(xin)) || xin, // nhóm đã có thì viết đúng như trong sheet
+      toBC = motTo_(toCuaNhom_(ns), to),
+      coTo = s.getRange('K1').getValue() === 'TO';
     if (x) {
       if (u.full || x.to)
         throw new Error(
           !x.to
-            ? 'MSNV đã có. Tìm tài khoản này để gán tổ.'
+            ? 'MSNV đã có. Tìm tài khoản này để gán nhóm.'
             : to_(x.to) === to_(to)
-              ? `${x.ten} đã ở trong tổ này.`
-              : `MSNV đã có, đang ở tổ ${x.to}. Nhờ Admin hoặc Quản lý chuyển tổ.`
+              ? `${x.ten} đã ở trong nhóm này.`
+              : `MSNV đã có, đang ở nhóm ${x.to}. Nhờ Admin hoặc Quản lý chuyển nhóm.`
         );
       if (x.full || x.leader || !x.active)
-        throw new Error('MSNV đã có nhưng không phải tài khoản User đang hoạt động. Nhờ Admin hoặc Quản lý gán tổ.');
+        throw new Error('MSNV đã có nhưng không phải tài khoản User đang hoạt động. Nhờ Admin hoặc Quản lý gán nhóm.');
       s.getRange(x.row, 10).setValue(to);
+      if (coTo && toBC && !x.toBC) s.getRange(x.row, 11).setValue(toBC);
       return { msnv: x.msnv, ten: String(x.ten), to, chuyen: true };
     }
     // Dòng ngay dưới người cuối cùng, không theo getLastRow vì các cột khác có thể có công thức kéo sẵn
     const dong = dongTrong_(s, 2);
     s.getRange(dong, 10).setNumberFormat('@');
     s.getRange(dong, 1, 1, 10).setValues([[dong - 1, Number(m), ten, '', new Date(), 'User', 'Đang dùng', SAN_.User.join(','), '', to]]);
+    if (coTo && toBC) s.getRange(dong, 11).setValue(toBC);
     return { msnv: ma(m), ten, to, chuyen: false };
   });
   tangBan_();
-  log(u.msnv, kq.chuyen ? `Đưa ${kq.msnv} vào tổ ${kq.to}` : `Thêm ${kq.msnv} ${kq.ten}, tổ: ${kq.to || 'không'}`);
+  log(u.msnv, kq.chuyen ? `Đưa ${kq.msnv} vào nhóm ${kq.to}` : `Thêm ${kq.msnv} ${kq.ten}, nhóm: ${kq.to || 'không'}`);
   return kq;
 }
 /** Dòng trống đầu tiên sau ô cuối cùng có chữ của cột, thêm dòng cho sheet nếu hết. n: số dòng cần. */
@@ -2080,7 +2144,7 @@ function dsKeHoach_(u, ns, p) {
     .map(x => Object.assign(x, { giao: dem.get(x.d + '|' + tron_(x.lsx)) || 0 }));
   return { lsx, lan: lanGiao_(lsx.map(x => x.lsx)), viec: viec_(true), cacTo: cacTo_(ns) };
 }
-/** Kiểm tra một LSX: {ngay,lsx,moTa,to,loai:[0..2]}. Trả chuỗi lỗi, hoặc dòng đã chuẩn hóa. Tổ phải có trong NHAN_SU vì cột TO của KE_HOACH là danh sách thả xuống. */
+/** Kiểm tra một LSX: {ngay,lsx,moTa,to,loai:[0..2]}. Trả chuỗi lỗi, hoặc dòng đã chuẩn hóa. Nhóm phải có trong NHAN_SU vì cột NHOM của KE_HOACH là danh sách thả xuống. */
 function kiemLSX_(x, cacTo) {
   const lsx = chu_(x.lsx, 100),
     t = String(x.to ?? '').trim(),
@@ -2088,7 +2152,7 @@ function kiemLSX_(x, cacTo) {
   if (!ngayDung_(x.ngay)) return 'Ngày không hợp lệ';
   if (Math.abs(Date.parse(x.ngay) - Date.now()) > 366 * 864e5) return 'Ngày cách hôm nay quá một năm';
   if (!lsx) return 'Thiếu LSX';
-  if (to === undefined) return `Không có tổ "${t}" trong NHAN_SU`;
+  if (to === undefined) return `Không có nhóm "${t}" trong NHAN_SU`;
   return { ngay: x.ngay, lsx, moTa: chu_(x.moTa, 300), to, loai: [0, 1, 2].filter(i => (x.loai || []).includes(i)) };
 }
 const khoaKH_ = (d, lsx, to) => [d, tron_(lsx), to_(to)].join('|'),
@@ -2179,7 +2243,7 @@ function suaKeHoach_(u, ns, p) {
     const ds = ngayDung_(cu.d) ? docNgay_('KE_HOACH', 8, cu.d, cu.d).map(gonKH_) : [];
     const giong = x => x.lsx === cu.lsx && x.to === cu.to && x.moTa === cu.moTa && x.loai.join() === (cu.loai || []).join();
     const x = ds.find(y => y.dong === p.dong && giong(y)) || (k => k.length === 1 && k[0])(ds.filter(giong));
-    if (x && !thayKH_(u, x.to)) throw new Error('LSX này thuộc kế hoạch của tổ khác.');
+    if (x && !thayKH_(u, x.to)) throw new Error('LSX này thuộc kế hoạch của nhóm khác.');
     if (!x) throw new Error('Dòng này vừa được đổi trên sheet. Bấm Làm mới rồi làm lại.');
     const conMa = ds.some(y => y.dong !== x.dong && tron_(y.lsx) === tron_(x.lsx)),
       doiMa = !moi || moi.lsx !== x.lsx,
@@ -2201,7 +2265,7 @@ function suaKeHoach_(u, ns, p) {
           r => r.dong !== x.dong && khoaKH_(ymd_(r[1]), r[2], r[4]) === khoaKH_(moi.ngay, moi.lsx, moi.to)
         )
       )
-        throw new Error('Ngày này đã có LSX đó cho tổ đó.');
+        throw new Error('Ngày này đã có LSX đó cho nhóm đó.');
       s.getRange(x.dong, 3, 1, 3).setNumberFormat('@');
       s.getRange(x.dong, 2, 1, 7).setValues([oKH_(moi)]);
       if (doiMa && viec.length) {
@@ -2270,7 +2334,7 @@ function docDM_(th, den = th) {
 }
 /**
  * LSX của cả tháng: gộp KE_HOACH các ngày trong tháng với DINH_MUC của tháng, mỗi LSX một dòng. khThang_: mọi LSX, chỉ dùng trong máy chủ; lsxThang_: các LSX người này được thấy:
- * {lsx, moTa, to: các tổ có trong kế hoạch, cách nhau dấu phẩy; ngay: số ngày có kế hoạch, sp: số dòng sản phẩm, sl: tổng số lượng, tien: tổng định mức (đồng)}.
+ * {lsx, moTa, to: các nhóm có trong kế hoạch, cách nhau dấu phẩy; ngay: số ngày có kế hoạch, sp: số dòng sản phẩm, sl: tổng số lượng, tien: tổng định mức (đồng)}.
  * tien chỉ dùng trong máy chủ, chỉ gửi về trình duyệt khi u.full.
  */
 function khThang_(th, moi) {
@@ -2293,7 +2357,7 @@ function khThang_(th, moi) {
       x.to.push(...cacToDM_(r[10]));
     });
     return [...m.values()].map(x => {
-      const theo = new Map(); // mỗi tổ một dòng kế hoạch: các ngày, mô tả đầu tiên
+      const theo = new Map(); // mỗi nhóm một dòng kế hoạch: các ngày, mô tả đầu tiên
       x.kh.forEach(([d, to, moTa]) => {
         const k = to_(to);
         if (!theo.has(k)) theo.set(k, { to, ngay: [], moTa: '' });
@@ -2309,9 +2373,9 @@ function lsxThang_(u, th, moi, kh = khThang_(th, moi)) {
   return kh
     .map(x => {
       const cua = x.kh.filter(t => thayKH_(u, t.to)),
-        coDM = x.sp > 0 && (u.full || (x.to.length ? x.to.some(t => cungTo_(u, { to: t })) : !x.kh.length)); // DINH_MUC để trống cột TO: theo tổ ghi ở KE_HOACH, cả hai không ghi thì tổ nào cũng thấy
+        coDM = x.sp > 0 && (u.full || (x.to.length ? x.to.some(t => cungTo_(u, { to: t })) : !x.kh.length)); // DINH_MUC để trống cột NHOM: theo nhóm ghi ở KE_HOACH, cả hai không ghi thì nhóm nào cũng thấy
       if (!cua.length && !coDM) return null;
-      // Định mức là của cả LSX, nên tổ nào thấy LSX thì thấy giờ định mức của LSX đó
+      // Định mức là của cả LSX, nên nhóm nào thấy LSX thì thấy giờ định mức của LSX đó
       const to = new Map([...cua.map(t => t.to), ...x.to.filter(t => u.full || cungTo_(u, { to: t }))].filter(String).map(t => [to_(t), t]));
       return {
         lsx: x.lsx,
@@ -2365,9 +2429,9 @@ function phutDK_(ds) {
 }
 /**
  * Giờ giao, giờ thực hiện của mọi LSX trong tháng so với định mức, tính trên cả app, không theo quyền người xem.
- * kh: kết quả khThang_. theo: mã LSX -> các việc (gon_), thêm toNay (tổ hiện tại), pd (phút dự kiến), pl (phút làm thật, gồm việc đang làm và việc tự ghi).
+ * kh: kết quả khThang_. theo: mã LSX -> các việc (gon_), thêm toNay (nhóm hiện tại), pd (phút dự kiến), pl (phút làm thật, gồm việc đang làm và việc tự ghi).
  * ds: [[mã LSX theo tron_, dm, giao, lam, tt]] bằng phút; dm null nếu chưa có định mức hoặc chưa có đơn giá giờ.
- * tt: 0 chưa giao, 1 chưa đủ, 2 đủ (mọi tổ trong kế hoạch có việc và giờ giao từ HIEU_SUAT_ đến 100% định mức), 3 vượt định mức.
+ * tt: 0 chưa giao, 1 chưa đủ, 2 đủ (mọi nhóm trong kế hoạch có việc và giờ giao từ HIEU_SUAT_ đến 100% định mức), 3 vượt định mức.
  */
 function tinhLSX_(ns, th, kh, gia) {
   const nv = bangTK_(ns),
@@ -2432,9 +2496,9 @@ const canCanDoi_ = u => {
 };
 /**
  * Cân đối giao việc theo LSX của một tháng. p.thang: 2026-12. Giờ đã giao tính theo giờ dự kiến của các việc trong tháng, không gồm việc hủy và việc tự ghi.
- * list: như lsxThang_, thêm dm, phut (đã giao), lam (thực hiện), tt như tinhLSX_, tính mọi tổ; giao [{to, viec, nguoi, phut, xong, lam}] theo tổ; ghi [{to, lam}]: tổ chỉ có việc tự ghi.
+ * list: như lsxThang_, thêm dm, phut (đã giao), lam (thực hiện), tt như tinhLSX_, tính mọi nhóm; giao [{to, viec, nguoi, phut, xong, lam}] theo nhóm; ghi [{to, lam}]: nhóm chỉ có việc tự ghi.
  * chung: số tổng của cả app, ai mở được màn hình này cũng thấy như nhau: n (số LSX theo tt), con (phút còn phải giao), vuot (phút vượt); dm, giao, lam, co chỉ cộng LSX đã có định mức; lamTat: giờ thực hiện của mọi LSX.
- * Người không toàn quyền chỉ nhận phần theo tổ của tổ mình, và không nhận số tiền hay đơn giá.
+ * Người không toàn quyền chỉ nhận phần theo nhóm của nhóm mình, và không nhận số tiền hay đơn giá.
  */
 function canDoi_(u, ns, p) {
   canCanDoi_(u);
@@ -2493,7 +2557,7 @@ function canDoi_(u, ns, p) {
     ...(u.full ? { gia, coSheet: !!sh('DINH_MUC') } : {})
   };
 }
-/** Từng việc của một LSX trong tháng, để mở dưới dòng tổ. p: {thang, lsx}. Người không toàn quyền chỉ nhận việc của tổ mình. Mỗi việc như gon_, thêm toNay, pd, pl. */
+/** Từng việc của một LSX trong tháng, để mở dưới dòng nhóm. p: {thang, lsx}. Người không toàn quyền chỉ nhận việc của nhóm mình. Mỗi việc như gon_, thêm toNay, pd, pl. */
 function chiTietLSX_(u, ns, p) {
   canCanDoi_(u);
   const th = kiemThang_(p.thang),
@@ -2534,7 +2598,7 @@ function themDinhMuc_(u, ns, p) {
             : !tong && !dg
               ? 'Cần DINH_MUC_SP hoặc TONG_DINH_MUC'
               : la
-                ? `Không có tổ "${la[0]}" trong NHAN_SU`
+                ? `Không có nhóm "${la[0]}" trong NHAN_SU`
                 : '';
     if (sai) return void loi.push([so, sai]);
     const c = i => chu_(r[i], 200);
@@ -2689,7 +2753,7 @@ function dongBoLai() {
 }
 /**
  * Bổ sung và tính lại n dòng GIAO_VIEC từ dòng dau. sua(cột): cột đó vừa được sửa tay.
- * Điền ID (dòng mới hoặc dòng chép có ID trùng), họ tên và tổ theo MSNV, công việc của dòng LSX, tiêu chí còn trống theo CONG_VIEC; đưa giờ, loại giờ, tiến độ về đúng dạng; tính số phút, trạng thái.
+ * Điền ID (dòng mới hoặc dòng chép có ID trùng), họ tên, nhóm và tổ theo MSNV, công việc của dòng LSX, tiêu chí còn trống theo CONG_VIEC; đưa giờ, loại giờ, tiến độ về đúng dạng; tính số phút, trạng thái.
  * Chỉ ghi các cột có đổi. Gọi trong khoa_. Trả {doi: số dòng đổi, nhac: các chỗ cần người sửa xem lại}.
  */
 function dongBo_(s, dau, n, sua) {
@@ -2702,6 +2766,7 @@ function dongBo_(s, dau, n, sua) {
     ),
     nhac = [],
     luc = new Date();
+  const toNhom = toCuaNhom_([...nv.values()]);
   let san = null; // chỉ đọc CONG_VIEC khi có dòng cần điền tiêu chí
   const coDL = r => [1, 2, 5, 6].some(i => r[i] !== ''),
     soLan = new Map();
@@ -2737,6 +2802,8 @@ function dongBo_(s, dau, n, sua) {
     if (r[2] !== '' && !x) nhacDong(`không có MSNV ${r[2]} trong NHAN_SU`);
     if (x && (sua(3) || r[3] === '')) r[3] = x[2];
     if (x && (sua(3) || r[4] === '')) r[4] = String(x[9] || '').trim();
+    // Tổ lúc giao: đã có thì giữ, trừ khi đổi MSNV. Người không còn trong NHAN_SU thì theo tổ của nhóm
+    if (r[2] !== '' && (sua(3) || r[23] === '')) r[23] = x ? String(x[10] || '').trim() : motTo_(toNhom, r[4]);
     [8, 9, 13, 14].forEach(c => {
       const g = gioO_(r[c]);
       if (g) r[c] = g;
@@ -2776,7 +2843,7 @@ function dongBo_(s, dau, n, sua) {
       let j = i + 1;
       while (j < n && khac(moi[j][c], cu[j][c])) j++;
       const o = s.getRange(dau + i, c + 1, j - i, 1);
-      if ([4, 5, 6, 8, 9, 13, 14, 22].includes(c)) o.setNumberFormat('@');
+      if ([4, 5, 6, 8, 9, 13, 14, 22, 23].includes(c)) o.setNumberFormat('@');
       if (c === 18) o.setNumberFormat('0');
       if (c === 21 || c === 12) o.setNumberFormat('HH:mm dd/MM/yyyy');
       o.setValues(moi.slice(i, j).map(r => [r[c]]));
@@ -2834,7 +2901,7 @@ function login(msnv, pass, tb) {
 
 /** Việc trang gọi được sau khi đăng nhập: tên -> hàm (u: người gọi, ns: các dòng NHAN_SU, p: tham số). Mỗi hàm tự kiểm tra quyền. */
 const VIEC_ = {
-  toi: u => pub(u), // Làm mới: nhận vai trò, tổ, quyền vừa đổi
+  toi: u => pub(u), // Làm mới: nhận vai trò, nhóm, quyền vừa đổi
   data: baoCao_,
   cuatoi: cuaToi_,
   capnhat: capNhat_,
@@ -2908,6 +2975,7 @@ function dsTaiKhoan_(u, ns) {
     quyen: x.cap,
     vaiTro: vaiTro_(x),
     to: x.to,
+    toBC: x.toBC,
     coMK: !!x.pass
   }));
 }
@@ -2932,16 +3000,22 @@ function capMK_(u, ns, p) {
 function suaTK_(u, ns, p) {
   const t = timTK_(u, ns, p.msnv),
     s = sh('NHAN_SU'),
-    to = p.to === undefined ? t.to : safe(p.to);
+    to = p.to === undefined ? t.to : safe(p.to),
+    toBC = p.toBC === undefined ? t.toBC : String(p.toBC).trim();
   const quyen = SAN_.User.concat(p.quyen.filter(q => QUYEN_.includes(q))),
     vt = ['Admin', 'Quản lý', 'Leader', 'User'].includes(p.vaiTro) ? p.vaiTro : vaiTro_(t);
-  if (to !== t.to && s.getRange('J1').getValue() !== 'TO') throw new Error(THIEU_TO_);
+  if (to !== t.to && !coNhom_(s)) throw new Error(THIEU_TO_);
+  if (toBC !== t.toBC) {
+    if (s.getRange('K1').getValue() !== 'TO') throw new Error('Cột K của NHAN_SU chưa có tiêu đề TO. Chủ file chạy hàm nangCap trong Apps Script trước.');
+    if (toBC && !cacToBC_(ns).includes(toBC)) throw new Error(`Không có tổ "${toBC}" trong NHAN_SU. Thêm tên tổ ở cột TO trên Google Sheets trước.`);
+  }
   if (vt === 'Admin' && !u.admin) throw new Error('Chỉ Admin cấp được vai trò Admin.');
   s.getRange(t.row, 6, 1, 3).setValues([[vt, p.active ? 'Đang dùng' : 'Khóa', quyen.join(',')]]);
   if (to !== t.to) s.getRange(t.row, 10).setValue(to);
+  if (toBC !== t.toBC) s.getRange(t.row, 11).setValue(toBC);
   tangBan_();
-  const ta = (v, active, q, o) => `${v}, ${active ? 'Đang dùng' : 'Khóa'}, quyền: ${q.join(',') || 'không'}, tổ: ${o || 'không'}`;
-  log(u.msnv, `sua ${t.msnv} | trước: ${ta(vaiTro_(t), t.active, t.cap, t.to)} | sau: ${ta(vt, p.active, quyen, to)}`);
+  const ta = (v, active, q, o, b) => `${v}, ${active ? 'Đang dùng' : 'Khóa'}, quyền: ${q.join(',') || 'không'}, nhóm: ${o || 'không'}, tổ: ${b || 'không'}`;
+  log(u.msnv, `sua ${t.msnv} | trước: ${ta(vaiTro_(t), t.active, t.cap, t.to, t.toBC)} | sau: ${ta(vt, p.active, quyen, to, toBC)}`);
   return { temp: '' };
 }
 function capLaiMatKhauAdmin() {
