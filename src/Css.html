@@ -1,7 +1,7 @@
 <style>
 /* Toàn bộ kiểu dáng. Index.html ghép file này vào trang. Quy tắc viết sau đè quy tắc viết trước, nên không đổi thứ tự các khối. */
 
-/* Khung trang, menu, đăng nhập, Tổng quan */
+/* Khung trang, menu, đăng nhập, Thống kê */
 /* Bảng màu dùng chung, theo mẫu THACO Support. Đổi màu thì sửa ở đây; màu của trạng thái, loại giờ nằm trong Java.html (TT, MAU). */
 :root {
   --xanh: #03529d; /* thanh đầu, tiêu đề, nút phụ */
@@ -464,8 +464,8 @@ dialog.loccot::backdrop { background: #0f2f5722 }
   dialog.loccot .ds { max-height: 44vh }
 }
 @media (min-width:1200px) and (max-width:1599px) {
-  .loc:has(#gto), .loc:has(#tnv), .lgv { flex-wrap: wrap }
-  .loc:has(#gto) label:not(:has([type=date])), .lgv label:not(:has([type=date])), .loc:has(#tnv) label:not(:has([type=date])) { flex: 1 1 170px }
+  .loc:has(#gto), .loc:has(#tnv), .loc:has(#lto), .lgv { flex-wrap: wrap }
+  .loc:has(#gto) label:not(:has([type=date])), .lgv label:not(:has([type=date])), .loc:has(#tnv) label:not(:has([type=date])), .loc:has(#lto) label:not(:has([type=date])) { flex: 1 1 170px }
   .loc:has(#gto) input[type=search], .lgv input[type=search], .loc:has(#tnv) input[type=search] { flex: 3 1 230px }
 }
 @media (min-width:1024px) and (max-width:1599px) {
@@ -632,9 +632,9 @@ dialog.lon.hcdl { width: min(940px,calc(100vw - 32px)) }
 .klsx.noi { background: color-mix(in srgb,var(--c) 9%,#fff); border-color: color-mix(in srgb,var(--c) 35%,#fff) }
 .klsx.noi b { color: var(--c) }
 .blsx { padding: 8px 14px }
-.blsx:has(#blsx[hidden]) .hd { margin: 0 }
+.blsx:has(#blsx[hidden]) .hd, .bkpi:has(#kpi[hidden]) .hd { margin: 0 }
 .anh { display: flex; flex-wrap: wrap; gap: 12px; align-items: center }
-.anh button { min-height: 30px; padding: 0 12px }
+.anh button:not(.seg button) { min-height: 30px; padding: 0 12px }
 .blsx .dg { max-height: 420px }
 .blsx .dg td, .blsx .dg tbody th { padding: 4px 8px }
 .blsx .dg tbody .phu { font-weight: 400; margin-left: 4px }
@@ -652,7 +652,7 @@ dialog.lon.hcdl { width: min(940px,calc(100vw - 32px)) }
   .klsx.klsx { padding: 8px 10px; gap: 8px }
   .klsx b { font-size: 15px }
   .klsx i { width: 26px; height: 26px }
-  .anh button { min-height: 40px }
+  .anh button:not(.seg button) { min-height: 40px }
 }
 @media (max-width:1200px) {
   .ap .kp4 { grid-template-columns: 1fr 1fr }
@@ -799,4 +799,13 @@ dialog.lon .hoiv input { flex: none; margin-top: 3px }
   .luoiv label:nth-child(3) { grid-column: 1/-1 }
   .hoiv input { width: 20px; height: 20px }
 }
+
+/* KPI và nút Theo tổ, Theo nhóm trên Dashboard */
+.bkpi .ddm b { min-width: 38px; font-weight: 500; text-align: right }
+.bkpi .tong .ddm b { font-weight: 700 }
+.hdthe { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 2px -2px }
+.hdthe h4 { margin: 0; font-size: 14px }
+/* Phân quyền: ba ô Vai trò, Nhóm, Tổ xuống dòng khi hẹp */
+.split>div { min-width: 0 }
+.split .bar label, .split .bar label :is(input,select) { min-width: 0; max-width: 100% }
 </style>

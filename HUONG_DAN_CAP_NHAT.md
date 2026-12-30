@@ -106,6 +106,20 @@ Bản này gồm cả đợt 23. Có sheet mới VANG_MAT, nên **phải chạy 
 
 Quay lại bản cũ thì giữ nguyên sheet VANG_MAT, bản cũ không dùng tới nên vẫn chạy, nhưng người vắng lại giao việc được.
 
+## Đợt 25: tách cột NHOM và TO, KPI theo tổ
+Bản này gồm cả đợt 23, 24. Có đổi cột, nên **phải chạy `nangCap`**. Nên làm lúc ít người dùng, vì từ bước 3 đến hết bước 4 bản đang chạy sẽ báo lỗi khi báo vắng và import định mức. Làm đúng thứ tự:
+1. Tạo một bản sao Google Sheets.
+2. **Apps Script:** dán lại `Code.gs`, `Css`, `Java`, bấm Ctrl+S.
+3. Chọn hàm `nangCap`, bấm **Chạy**. Hàm đổi tiêu đề TO thành NHOM ở KE_HOACH, GIAO_VIEC, DINH_MUC, VANG_MAT, thêm cột TO cuối GIAO_VIEC và điền tổ cho việc cũ theo tổ hiện tại. Không cần sửa tay tiêu đề nào. Nếu báo "Chưa có gì bị đổi" thì sửa cột được nêu rồi chạy lại. Chạy lại không sao.
+4. **Triển khai phiên bản mới ngay** như mục B.
+5. Đọc nhật ký của `nangCap`: người chưa có tổ, nhóm nằm ở nhiều tổ thì sửa ở cột K của NHAN_SU hoặc ở Thiết lập phân quyền.
+6. **GitHub sau cùng:** từ thư mục trên máy, kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
+7. Chờ Cloudflare báo xong, tải lại web bằng Ctrl+F5, kể cả cửa sổ app đã cài. Mở Dashboard, bảng **KPI**.
+
+Nên điền đủ cột TO trong NHAN_SU trước bước 3, vì tổ của việc cũ được chép tại lúc đó và không tự đổi về sau.
+
+Quay lại bản cũ: dán lại ba file cũ, đổi tiêu đề NHOM về TO ở ba ô NHAN_SU J1, DINH_MUC K1, VANG_MAT F1 (bản cũ kiểm tra ba ô này), rồi triển khai lại. Cột TO mới để nguyên, bản cũ không dùng tới.
+
 ## A. Đưa lên GitHub
 1. Mở file trong repo, bấm biểu tượng bút chì. Hoặc dùng **Add file → Upload files** như trên.
 2. **Ctrl+A** rồi dán nội dung mới, bấm **Commit changes** vào `main`.
