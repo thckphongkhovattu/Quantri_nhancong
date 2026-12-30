@@ -145,6 +145,12 @@ Bản này gồm cả đợt 26, 27 (cần đang chạy đợt 25 trở lên). C
 
 Quay lại bản cũ: trong NHAN_SU đổi `Manager` về `Quản lý`, `Sub-leader` về `Leader`, rồi dán lại ba file cũ và triển khai lại. Cột L để nguyên, bản cũ không đọc tới; riêng import định mức của bản cũ có thể cần bỏ cột L nếu báo lỗi tiêu đề.
 
+## Đợt 29: bắt buộc chọn nội dung công việc
+Bản này gồm cả đợt 28. **Chưa đưa đợt 28 lên** thì làm theo các bước của đợt 28 ở trên với các file này, gồm cả chạy `nangCap`. Đã chạy đợt 28 rồi thì không cần `nangCap`:
+1. **Apps Script trước:** dán lại `Code.gs`, `Css`, `Java`, bấm Ctrl+S, rồi triển khai phiên bản mới như mục B.
+2. **GitHub ngay sau đó:** kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
+3. Chờ Cloudflare báo xong, tải lại web bằng Ctrl+F5, tải file mẫu giao việc mới. File mẫu cũ vẫn dùng được nếu có cột TIEU_CHI và đã điền nội dung cho các dòng LSX.
+
 ## A. Đưa lên GitHub
 1. Mở file trong repo, bấm biểu tượng bút chì. Hoặc dùng **Add file → Upload files** như trên.
 2. **Ctrl+A** rồi dán nội dung mới, bấm **Commit changes** vào `main`.
