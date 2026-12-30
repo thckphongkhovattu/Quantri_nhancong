@@ -112,6 +112,7 @@ async function hoiDM() {
     if (c) o.innerHTML = c.v ? chuDM(c.v, o.dataset.dm.slice(0, 7)) : '';
   });
   $('#gl') && $('#gl').ve?.();
+  $('dialog.lon')?.capGio?.(); // hộp Giao việc đang mở thì tính lại cột định mức
 }
 /** Giờ đã giao vừa đổi: giữ số cũ trên màn hình, lần vẽ tới thì hỏi lại. */
 const cuDM = () => DM.forEach(c => (c.t = 0));
@@ -400,6 +401,7 @@ function gopPhut(ds) {
 }
 /* Biểu tượng nét, dùng chung. Lấy từ bộ Lucide (giấy phép ISC), khung 24 x 24. */
 const IC = {
+  mui: '<path d="m6 9 6 6 6-6"/>',
   loc: '<path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z"/>',
   moi: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
   khoa: '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
@@ -2052,6 +2054,13 @@ const gopDoan = ds =>
       c && p <= c[1] ? (c[1] = Math.max(c[1], q)) : a.push([p, q]);
       return a;
     }, []);
+/** Cộng số phút làm vào giờ bắt đầu, nhảy qua giờ nghỉ. nghi: các khoảng nghỉ theo thứ tự. Trả [bắt đầu, kết thúc], phút tính từ 0 giờ của ngày giao. */
+const congPhut = (tu, phut, nghi) => {
+  for (const [a, b] of nghi) if (tu >= a && tu < b) tu = b;
+  let den = tu + phut;
+  for (const [a, b] of nghi) if (tu < a && den > a) den += b - a;
+  return [tu, den];
+};
 const gioP = m => `${String(Math.floor(m / 60) % 24).padStart(2, 0)}:${String(m % 60).padStart(2, 0)}`;
 /**
  * Giờ còn lại của một người trong ngày d. viec: các việc của người đó trong ngày; loai: '' là mọi loại giờ.
@@ -3877,6 +3886,9 @@ const khungNhanh = () => {
     ...con.map(k => [k.ten, k.loai, k.bd, k.kt])
   ];
 };
+/** Tên bốn cột giờ của mỗi việc trong hộp Giao việc, dùng cho cả đầu bảng và nhãn trên điện thoại. */
+const COT_UT = ['Số phút', 'Định mức theo LSX', 'Còn lại của nhân sự', 'Thời gian tự động'];
+const soN = n => Math.round(n).toLocaleString('vi-VN');
 /** Giao một hoặc nhiều việc cho một hoặc nhiều người. san: chọn sẵn {nv: [MSNV], lsx, loai, bd, kt}. */
 function hopGiao(r, ngay, xong, san = {}) {
   const KN = khungNhanh(),
@@ -3884,7 +3896,12 @@ function hopGiao(r, ngay, xong, san = {}) {
     nghi = traVang(r.vang),
     coMat = r.nv.filter(x => !nghi(x.msnv, ngay)), // người vắng không hiện để chọn; máy chủ cũng chặn
     vang = r.nv.filter(x => nghi(x.msnv, ngay)),
-    gioCua = new Map(gioNhom(r.list, coMat, [ngay]).map(o => [o.x.msnv, o]));
+    gioCua = new Map(gioNhom(r.list, coMat, [ngay]).map(o => [o.x.msnv, o])),
+    viecCua = new Map(); // MSNV -> các việc chưa hủy của ngày này
+  r.list.forEach(x => {
+    if (x.d !== ngay || x.tt === 5) return;
+    viecCua.has(x.msnv) ? viecCua.get(x.msnv).push(x) : viecCua.set(x.msnv, [x]);
+  });
   const lsx = [...new Map(r.lsx.map(x => [x.lsx, x])).values()],
     cung = x => U.to && chuanTo(x.to) === chuanTo(U.to);
   lsx.sort((a, b) => !!cung(b) - !!cung(a)); // LSX của nhóm mình lên đầu
@@ -3902,20 +3919,32 @@ function hopGiao(r, ngay, xong, san = {}) {
     `<div class="bar nutchon"><button type="button" data-het="${k}" aria-label="Chọn tất cả ${ten} đang hiện">Chọn tất cả đang hiện</button><button type="button" data-bo="${k}" aria-label="Bỏ chọn tất cả ${ten}">Bỏ chọn tất cả</button></div>`;
   const d = moHop(
     'Giao việc ngày ' + vn(ngay),
-    `<div class="luoi4">${san.doiNgay ? `<label class="o" for="gd">Ngày làm<input type="date" id="gd" value="${ngay}"></label>` : ''}<label class="o" for="gl">Loại giờ<select id="gl">${chonLoai(0)}</select></label>${oGio('gb1', 'Dự kiến bắt đầu', KN[0][2])}${oGio('gb2', 'Dự kiến kết thúc', KN[0][3])}<label class="o" for="gc">Ghi chú<input id="gc" maxlength="200"></label></div><div class="khn" role="group" aria-label="Khung giờ"><span class="phu">Khung giờ</span>${KN.map(([ten, , a, b], i) => `<button type="button" data-kn="${i}">${ten} <small>${a}–${b}</small></button>`).join('')}</div>
+    `<div class="luoi4">${san.doiNgay ? `<label class="o" for="gd">Ngày<input type="date" id="gd" value="${ngay}"></label>` : ''}<label class="o" for="gl">Khung giờ<select id="gl">${chonLoai(0)}</select></label>${oGio('gb1', 'Bắt đầu', KN[0][2])}${oGio('gb2', 'Kết thúc', KN[0][3])}<label class="o" for="gc">Ghi chú<input id="gc" maxlength="200"></label></div><div class="khn" role="group" aria-label="Khung giờ"><span class="phu">Khung giờ</span>${KN.map(([ten, , a, b], i) => `<button type="button" data-kn="${i}">${ten} <small>${a}–${b}</small></button>`).join('')}</div>
   <div class="hai"><fieldset><legend>Người làm</legend><input type="search" data-loc="nv" aria-label="Tìm người" placeholder="Tìm tên, MSNV, nhóm" style="width:100%"><div class="ds" data-ds="nv">${coMat.map(x => dong('nv', x.msnv, x.ten, `${x.msnv}${x.to ? ', ' + tenTo(x.to) : ''}`, conNV(x))).join('') || `<p class="trong">${vang.length ? 'Mọi người đều vắng ngày này.' : 'Chưa có người trong nhóm.'}</p>`}</div>${nutChon('nv', 'người')}${vang.length ? `<p class="phu dsvang">${ic('vang')}<span>Vắng ngày này, không giao được (${vang.length}): ${vang.map(x => esc(x.ten)).join(', ')}</span></p>` : ''}</fieldset>
-  <fieldset><legend>Việc</legend><div class="bar"><div class="seg" role="group" aria-label="Loại việc"><button type="button" data-kieu="lsx" aria-pressed="true">LSX ngày (${lsx.length})</button><button type="button" data-kieu="thang" aria-pressed="false">LSX tháng (${thang.length})</button><button type="button" data-kieu="viec" aria-pressed="false">Công việc (${r.viec.length})</button></div><input type="search" data-loc="muc" aria-label="Tìm việc" placeholder="Tìm mã, tên việc" style="flex:1 1 100%;min-width:0"></div>
-  <div class="ds" data-ds="lsx">${lsx.map(x => dong('lsx', x.lsx, x.lsx, [soLan(x.lsx) && `Đã giao ${soLan(x.lsx)} lần`, x.moTa, x.to && tenTo(x.to), x.loai.map(i => LOAI[i]).join(', ')].filter(Boolean).join(' · '), dmCua(x))).join('') || '<p class="trong">${coLSX()} Có thể giao theo công việc.</p>'}</div><div class="ds" data-ds="thang" hidden>${thang.map(x => dong('thang', x.lsx, x.lsx, [soLan(x.lsx) && `Đã giao ${soLan(x.lsx)} lần`, x.moTa, x.to && tenTo(x.to)].filter(Boolean).join(' · '), dmCua(x))).join('') || '<p class="trong">Tháng này chưa có LSX.</p>'}</div><div class="ds" data-ds="viec" hidden>${r.viec.map(x => dong('viec', x.ten, x.ten, x.tieuChi)).join('')}</div>${nutChon('muc', 'việc')}</fieldset></div>
-  <fieldset class="khungtc" id="ktc" hidden><legend>Tiêu chí hoàn thành</legend><div class="bar"><span class="phu" style="flex:1 1 260px"><b class="batbuoc">Bắt buộc.</b> Chọn một hoặc nhiều nội dung trong danh sách công việc. Chọn Khác thì ghi rõ nội dung.</span><button type="button" id="chep">Chép ô đầu vào các ô trống</button></div><div class="dstc" id="dstc"></div></fieldset>
-  <p class="loi chan" role="alert"></p><div class="bar"><span id="gtong" class="phu" role="status" style="flex:1"></span><button type="button" data-huy>Đóng</button><button class="p" type="button" id="gluu" disabled>Giao việc</button></div>`
+  <fieldset><legend>Việc</legend><div class="bar"><div class="seg" role="group" aria-label="Loại việc"><button type="button" data-kieu="lsx" aria-pressed="true">LSX ngày (${lsx.length})</button><button type="button" data-kieu="thang" aria-pressed="false">LSX tháng (${thang.length})</button><button type="button" data-kieu="viec" aria-pressed="false">Công việc (${r.viec.length})</button></div><input type="search" data-loc="muc" aria-label="Tìm việc" placeholder="Tìm mã, tên việc" style="flex:1 1 100%;min-width:0"></div><p class="dienv" id="dienv" role="status"></p>
+  <div class="ds" data-ds="lsx">${lsx.map(x => dong('lsx', x.lsx, x.lsx, [soLan(x.lsx) && `Đã giao ${soLan(x.lsx)} lần`, x.moTa, x.to && tenTo(x.to), x.loai.map(i => LOAI[i]).join(', ')].filter(Boolean).join(' · '), dmCua(x))).join('') || '<p class="trong">${coLSX()} Có thể giao theo công việc.</p>'}</div><div class="ds" data-ds="thang" hidden>${thang.map(x => dong('thang', x.lsx, x.lsx, [soLan(x.lsx) && `Đã giao ${soLan(x.lsx)} lần`, x.moTa, x.to && tenTo(x.to)].filter(Boolean).join(' · '), dmCua(x))).join('') || '<p class="trong">Tháng này chưa có LSX.</p>'}</div><div class="ds" data-ds="viec" hidden>${r.viec.map(x => dong('viec', x.ten, x.ten, x.tieuChi, '<em class="cong" style="--c:#03529d" hidden></em>')).join('')}</div>${nutChon('muc', 'việc')}</fieldset></div>
+  <fieldset class="khungtc" id="ktc" hidden><legend>Tiêu chí hoàn thành và thời gian</legend><div class="bar"><span class="phu" style="flex:1 1 260px"><b class="batbuoc">Bắt buộc</b> chọn nội dung công việc. Số phút thực hiện là phút của mỗi người; để trống thì việc lấy giờ dự kiến ở trên. Dòng trên làm trước.</span><button type="button" id="chep">Chép ô đầu vào các ô trống</button></div><div class="dstc" id="dstc"></div></fieldset>
+  <div class="cbv" id="cbv" role="status" hidden></div><p class="loi chan" role="alert"></p><div class="bar"><span id="gtong" class="phu" role="status" style="flex:1 1 260px"></span><button type="button" id="xoaphut" hidden>Xóa số phút</button><button type="button" data-huy>Đóng</button><button class="p" type="button" id="gluu" disabled>Giao việc</button></div>`
   );
+  d.classList.add('hgiao');
   const q = s => d.querySelector(s),
     co = n => [...d.querySelectorAll(`[data-${n}]:checked`)].map(i => i.dataset[n]);
   let kieu = 'lsx',
-    tay = false;
+    tay = false,
+    dangGui = false; // đang gửi hoặc đang đổi ngày: giữ nút Giao việc bị khóa
   // Nội dung công việc của từng việc đang chọn. tieuChi giữ phần đã chọn, kể cả khi bỏ chọn việc rồi chọn lại
   const tieuChi = new Map(),
-    cacMuc = () => [...[...new Set([...co('lsx'), ...co('thang')])].map(x => [x, '']), ...co('viec').map(x => ['', x])], // một LSX chọn ở cả hai danh sách chỉ giao một lần
+    phut = new Map(), // khóa của việc -> số phút đang gõ
+    rieng = new Set(), // công việc được giao thành dòng riêng
+    dien = new Set(), // công việc đang tích để điền vào LSX, LSX chọn thêm sau cũng nhận
+    cacLSX = () => [...new Set([...co('lsx'), ...co('thang')])]; // một LSX chọn ở cả hai danh sách chỉ giao một lần
+  let thuTu = []; // các việc đang chọn, việc ưu tiên trước
+  const cacMuc = () => {
+      const ds = [...cacLSX().map(x => [x, '']), ...[...rieng].map(x => ['', x])],
+        con = new Map(ds.map(m => [khoaTC(m), m])),
+        cu = thuTu.filter(m => con.delete(khoaTC(m)));
+      return (thuTu = [...cu, ...con.values()]);
+    },
     khoaTC = m => JSON.stringify(m),
     ndCua = k => {
       if (!tieuChi.has(k)) {
@@ -3933,32 +3962,237 @@ function hopGiao(r, ngay, xong, san = {}) {
     loiHop(d, '');
     q('#ktc').hidden = !ds.length;
     q('#chep').hidden = ds.length < 2;
-    q('#dstc').innerHTML = ds.map(m => oND(ndCua(khoaTC(m)), khoaTC(m), m[0] || m[1])).join('');
+    const nut = (ten, len, tat) => `<button type="button" data-len="${len}" aria-label="Đưa ${esc(ten)} ${len < 0 ? 'lên' : 'xuống'}" ${tat ? 'disabled' : ''}>${ic('mui')}</button>`;
+    q('#dstc').innerHTML =
+      `<div class="uth"><span>UT</span><span>LSX, nội dung công việc</span>${COT_UT.map(x => `<span>${x}</span>`).join('')}</div>` +
+      ds
+        .map((m, i) => {
+          const ten = m[0] || m[1];
+          return `<div class="utd" data-i="${i}"><div class="utn">${nut(ten, -1, !i)}<b>${i + 1}</b>${nut(ten, 1, i === ds.length - 1)}</div>${oND(ndCua(khoaTC(m)), khoaTC(m), ten)}<div class="utc utc1"><small>${COT_UT[0]}</small><label><input data-phut inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Số phút thực hiện của ${esc(ten)}" value="${esc(phut.get(khoaTC(m)) || '')}"><em>phút</em></label><span></span></div></div>`;
+        })
+        .join('');
   };
   ganND(q('#dstc'), ndCua);
+  const veLaiTC = () => {
+    dangVe = '';
+    tinh();
+  };
   q('#chep').onclick = () => {
     const [dau, ...con] = cacMuc().map(m => ndCua(khoaTC(m))),
       chung = dau.chon.filter(v => r.viec.some(x => x.ten === v)), // tiêu chí ghi sẵn của riêng một công việc thì không chép sang việc khác
       khac = dau.co && dau.chu.trim();
     if (!chung.length && !khac) return loiHop(d, 'Chọn nội dung trong danh mục ở ô đầu trước.');
-    loiHop(d, '');
-    con
-      .filter(o => !o.chon.length && !o.chu.trim())
-      .forEach(o => {
+    con.forEach(o => {
+      if (!o.chon.length && !o.chu.trim()) {
         o.chon = [...chung];
-        if (khac) Object.assign(o, { co: true, chu: dau.chu });
-      });
-    dangVe = '';
-    veTC();
+        if (khac) o.co = true;
+      }
+      if (khac && o.co && !o.chu.trim()) o.chu = dau.chu;
+    });
+    veLaiTC();
   };
-  const tinh = () => {
-    veTC();
+  /* Tích công việc khi đã chọn LSX thì điền vào nội dung của các LSX đó; chưa chọn LSX thì việc là một dòng giao riêng. */
+  const ndLSX = () => cacLSX().map(x => ndCua(khoaTC([x, '']))),
+    coND = (o, v) => (laKhac(v) ? o.co : o.chon.includes(v)),
+    datND = (o, v, them) => {
+      if (laKhac(v)) o.co = them;
+      else if (!them) o.chon = o.chon.filter(x => x !== v);
+      else if (!o.chon.includes(v)) o.chon = o.muc.map(x => x.v).filter(x => x === v || o.chon.includes(x));
+    };
+  /** Trả câu báo kết quả, trống nếu không cần báo. */
+  const tichViec = (v, them) => {
+    const ds = ndLSX();
+    dangVe = '';
+    if (them && ds.length && !rieng.has(v)) {
+      ds.forEach(o => datND(o, v, true));
+      dien.add(v);
+      return `Đã điền “${v}” vào ${ds.length} LSX.`;
+    }
+    if (them) rieng.add(v);
+    else if (!rieng.delete(v)) {
+      ds.forEach(o => datND(o, v, false));
+      dien.delete(v);
+    }
+    return '';
+  };
+  /** LSX vừa chọn nhận các việc đang tích. */
+  let lsxCu = new Set();
+  const nhanViec = () => {
+    const ds = cacLSX(),
+      moi = ds.filter(x => !lsxCu.has(x));
+    if (!ds.length) dien.clear();
+    lsxCu = new Set(ds);
+    if (!moi.length || !dien.size) return '';
+    moi.forEach(x => dien.forEach(v => datND(ndCua(khoaTC([x, ''])), v, true)));
+    dangVe = '';
+    return `${moi.length > 1 ? `${moi.length} LSX vừa chọn` : moi[0]} đã nhận ${dien.size} việc đang tích.`;
+  };
+  const veViec = chu => {
+    const ds = ndLSX();
+    d.querySelectorAll('[data-viec]').forEach(i => {
+      const v = i.dataset.viec,
+        n = ds.filter(o => coND(o, v)).length,
+        o = i.closest('label').querySelector('em');
+      if (!n) dien.delete(v);
+      i.checked = rieng.has(v) || n > 0;
+      o.hidden = !i.checked;
+      o.textContent = rieng.has(v) ? 'Dòng riêng' : `${n}/${ds.length} LSX`;
+    });
+    q('#dienv').textContent =
+      chu ||
+      (ds.length
+        ? `Đang chọn ${ds.length} LSX. ${kieu === 'viec' ? 'Việc bạn tích sẽ tự điền vào nội dung công việc của các LSX này.' : 'Chọn tiếp ở thẻ Công việc để điền nội dung cho các LSX này.'}`
+        : kieu === 'viec'
+          ? 'Chưa chọn LSX. Mỗi công việc được tích là một dòng giao riêng.'
+          : '');
+  };
+  const gonPhut = v => String(v ?? '').trim(),
+    soPhutGo = v => (/^\d{1,4}$/.test(gonPhut(v)) ? +v : 0); // 0: trống hoặc sai
+  /**
+   * Giờ của từng việc theo thứ tự ưu tiên. Việc có số phút nối tiếp nhau từ giờ bắt đầu, bỏ qua giờ nghỉ của khung đang chọn; việc để trống lấy giờ dự kiến chung.
+   * dong[i]: {trong} | {sai} | {a, b (phút), dm, con (định mức còn), it: người còn ít phút nhất, qua, nghi}; cb: các cảnh báo; doi: giờ bắt đầu gợi ý khi trùng việc đã giao.
+   */
+  const tinhGio = () => {
+    const ds = cacMuc(),
+      loai = Math.min(+q('#gl').value, 2),
+      gb = docGio(q('#gb1').value),
+      gk = docGio(q('#gb2').value),
+      khung = U.khung[loai < 2 ? loai : gioDung(gk) && phutNgay(gk) < 720 && phutNgay(gk) > phutNgay(U.khung[2].kt) ? 3 : 2],
+      cong = loai === 2 ? 1440 : 0,
+      nghi = loai === 2 ? [khung.nghi.map(g => phutNgay(g) + 1440)] : U.khung.slice(0, loai + 1).map(k => k.nghi.map(phutNgay)),
+      het = phutNgay(khung.kt) + cong,
+      chon = new Set(co('nv')),
+      nguoi = coMat
+        .filter(x => chon.has(String(x.msnv)))
+        .map(x => {
+          const viec = (viecCua.get(x.msnv) || []).map(v => ({ l: v.loai > 2 ? 0 : v.loai, a: v.tg ? v.bd : v.dbd, b: v.tg ? v.kt : v.dkt })).filter(v => v.a && v.b),
+            doan = viec.map(v => ({ l: v.l, ds: doanDK(v.l, v.a, v.b) }));
+          return {
+            ten: x.ten,
+            ban: gopDoan(doan.flatMap(v => v.ds)),
+            con: Math.floor(doPhut(doanDK(loai, khung.bd, khung.kt)) * U.hieuSuat + 1e-6) - doPhut(gopDoan(doan.filter(v => v.l === loai).flatMap(v => v.ds)))
+          };
+        }),
+      it = nguoi.reduce((a, x) => (!a || x.con < a.con ? x : a), null),
+      cb = [],
+      trung = new Map();
+    let t = gioDung(gb) ? phutNgay(gb) : NaN,
+      tong = 0,
+      cuoi = 0,
+      doi = 0;
+    if (loai === 2 && t < 720) t += 1440;
+    const dong = ds.map(m => {
+      const go = gonPhut(phut.get(khoaTC(m))),
+        n = soPhutGo(go);
+      if (!go) return { trong: true };
+      if (!n) return { sai: true };
+      const [a, b] = congPhut(t, n, nghi),
+        o = m[0] ? DM.get(ngay.slice(0, 7) + '|' + tron(m[0])) : null,
+        dm = o?.v ? o.v[0] : null;
+      t = cuoi = b;
+      tong += n;
+      const con = dm === null ? null : Math.round(dm - o.v[1] - n * nguoi.length);
+      if (nguoi.length && con < 0)
+        cb.push(
+          `<b>${esc(m[0])}</b> vượt định mức ${soN(-con)} phút: định mức ${soN(dm)}, đã giao ${soN(o.v[1])}, lần này ${soN(n * nguoi.length)}${nguoi.length > 1 ? ` (${nguoi.length} người × ${n})` : ''}.`
+        );
+      nguoi.forEach(x =>
+        x.ban.forEach(([p, s]) => {
+          if (a < s && b > p) {
+            trung.set(x, [...(trung.get(x) || []), `${gioP(p)}–${gioP(s)}`]);
+            doi = Math.max(doi, s);
+          }
+        })
+      );
+      return { a, b, dm, da: o?.v ? o.v[1] : 0, cho: !!m[0] && !o && !dmTat, viec: !m[0], con, it: it && { ten: it.ten, con: it.con - tong }, qua: b > het, nghi: b - a > n };
+    });
+    const vuot = tong ? nguoi.filter(x => x.con < tong).sort((a, b) => a.con - b.con) : [],
+      ke = (l, f) => l.slice(0, 5).map(f).join('; ') + (l.length > 5 ? `; và ${l.length - 5} người khác` : '');
+    if (vuot.length)
+      cb.push(`Vượt giờ còn lại của nhân sự, đang giao mỗi người ${soN(tong)} phút ${khung.ten}: ${ke(vuot, x => `<b>${esc(x.ten)}</b> còn ${soN(Math.max(0, x.con))}, vượt ${soN(tong - Math.max(0, x.con))}`)}.`);
+    if (cuoi > het) cb.push(`Kết thúc lúc <b>${gioP(cuoi)}</b>, quá khung ${khung.ten} (${khung.kt}). Giảm số phút, hoặc giao phần còn lại sang khung giờ khác.`);
+    if (trung.size) cb.push(`Trùng giờ việc đã giao: ${ke([...trung], ([x, l]) => `<b>${esc(x.ten)}</b> ${[...new Set(l)].join(', ')}`)}.`);
+    return { dong, cb, tong, cuoi, nguoi: nguoi.length, doi: doi < het ? doi : 0, qua24: cuoi > (loai === 2 ? 2160 : 1440), gb, gk };
+  };
+  /** Điền các cột tự tính, khung cảnh báo và dòng tổng. Không vẽ lại ô đang gõ. */
+  const cap = () => {
+    const k = tinhGio(),
+      o = (i, lop, b, s = '') => `<div class="utc utc${i} ${lop}" data-o><small>${COT_UT[i - 1]}</small><b>${b}</b>${s ? `<span>${s}</span>` : ''}</div>`;
+    q('#dstc')
+      .querySelectorAll('.utd')
+      .forEach((h, i) => {
+        const x = k.dong[i];
+        if (!x) return;
+        h.querySelectorAll('[data-o]').forEach(y => y.remove());
+        const u = h.querySelector('.utc1');
+        u.classList.toggle('sai', !!x.sai);
+        u.lastChild.textContent = x.sai ? 'Nhập số nguyên lớn hơn 0' : '';
+        const cho = !(x.a >= 0);
+        h.insertAdjacentHTML(
+          'beforeend',
+          x.trong || x.sai || cho
+            ? o(2, 'mo', '–') + o(3, 'mo', '–') + o(4, 'mo', x.trong ? `${esc(k.gb)}–${esc(k.gk)}` : '–', x.trong ? 'Theo giờ dự kiến' : '')
+            : (x.dm === null
+                ? o(2, 'mo', '–', x.viec ? 'Không áp dụng' : x.cho ? 'Đang tải' : 'Chưa có định mức')
+                : o(2, k.nguoi && x.con < 0 ? 'vuot' : '', soN(x.dm) + ' phút', !k.nguoi ? `Đã giao ${soN(x.da)}` : x.con < 0 ? `Vượt ${soN(-x.con)} phút` : `Giao xong còn ${soN(x.con)}`)) +
+                (x.it
+                  ? o(3, x.it.con < 0 ? 'vuot' : '', x.it.con < 0 ? `Vượt ${soN(-x.it.con)} phút` : soN(x.it.con) + ' phút', (k.nguoi > 1 ? 'Ít nhất: ' : '') + esc(x.it.ten))
+                  : o(3, 'mo', '–', 'Chưa chọn người')) +
+                o(4, 'tgian' + (x.qua ? ' vuot' : ''), `${gioP(x.a)}–${gioP(x.b)}`, x.qua ? 'Quá khung giờ' : x.nghi ? 'Đã trừ giờ nghỉ' : '')
+        );
+      });
+    const c = q('#cbv');
+    c.hidden = !k.cb.length;
+    const cb = k.cb.length
+      ? `<div><b>${k.cb.length} cảnh báo trước khi giao</b><ul>${k.cb.map(x => `<li>${x}</li>`).join('')}</ul>${k.doi ? `<button type="button" data-doi="${gioP(k.doi)}">Bắt đầu từ ${gioP(k.doi)}</button>` : ''}</div>`
+      : '';
+    if (c.cu !== cb) c.innerHTML = c.cu = cb; // giữ nguyên nút khi không đổi, để bấm lúc đang gõ dở vẫn nhận
     const a = co('nv').length,
-      b = cacMuc().length;
-    q('#gtong').textContent = a || b ? `${a} người × ${b} việc = ${a * b} dòng giao` : 'Chọn người và việc';
-    q('#gluu').disabled = !a || !b;
+      b = k.dong.length;
+    q('#gtong').textContent =
+      a || b ? `${a} người × ${b} việc = ${a * b} dòng giao${k.tong && k.cuoi ? `. Mỗi người ${soN(k.tong)} phút, xong lúc ${gioP(k.cuoi)}` : ''}` : 'Chọn người và việc';
+    if (!dangGui) q('#gluu').textContent = k.cb.length ? 'Vẫn giao việc' : 'Giao việc';
+    q('#gluu').disabled = dangGui || !a || !b;
+    q('#xoaphut').hidden = !cacMuc().some(m => gonPhut(phut.get(khoaTC(m))));
     q('[data-bo=nv]').disabled = !a;
     q('[data-bo=muc]').disabled = !b;
+  };
+  d.capGio = cap;
+  q('#cbv').onclick = e => {
+    const g = e.target.dataset.doi;
+    if (!g) return;
+    tay = true;
+    q('#gb1').value = g;
+    cap();
+    q('#gb1').focus();
+  };
+  q('#xoaphut').onclick = () => {
+    phut.clear();
+    veLaiTC();
+  };
+  q('#dstc').addEventListener('input', e => {
+    const h = e.target.closest('.utd');
+    if ('phut' in e.target.dataset) {
+      phut.set(khoaTC(thuTu[h.dataset.i]), e.target.value);
+      loiHop(d, '');
+      cap();
+    } else veViec();
+  });
+  q('#dstc').onclick = e => {
+    const b = e.target.closest('[data-len]');
+    if (!b) return;
+    const i = +b.closest('.utd').dataset.i,
+      j = i + +b.dataset.len;
+    [thuTu[i], thuTu[j]] = [thuTu[j], thuTu[i]];
+    veLaiTC();
+    const n = q(`.utd[data-i="${j}"] [data-len="${b.dataset.len}"]`);
+    (n.disabled ? n.parentNode.querySelector('button:not(:disabled)') : n).focus();
+  };
+  const tinh = chu => {
+    chu = nhanViec() || chu;
+    veTC();
+    veViec(typeof chu === 'string' ? chu : '');
+    cap();
   };
   const loc = (o, chu) =>
     o.querySelectorAll('label').forEach(l => (l.hidden = !l.textContent.toUpperCase().includes(chu.trim().toUpperCase())));
@@ -3974,6 +4208,7 @@ function hopGiao(r, ngay, xong, san = {}) {
         q('#gl').value = l;
         q('#gb1').value = x;
         q('#gb2').value = y;
+        cap();
       })
   );
   q('#gl').onchange = () => {
@@ -3989,7 +4224,9 @@ function hopGiao(r, ngay, xong, san = {}) {
         theoLoai();
       }
     }
-    tinh();
+    const v = e.target.dataset?.viec;
+    if (e.target.closest('#dstc')) return cap(); // ô nội dung, số phút đã xử lý ở trên
+    tinh(v ? tichViec(v, e.target.checked) : '');
   });
   d.querySelectorAll('[data-kieu]').forEach(
     b =>
@@ -3998,6 +4235,7 @@ function hopGiao(r, ngay, xong, san = {}) {
         d.querySelectorAll('[data-kieu]').forEach(x => x.setAttribute('aria-pressed', x === b));
         ['lsx', 'thang', 'viec'].forEach(k => (q(`[data-ds=${k}]`).hidden = k !== kieu));
         loc(q(`[data-ds=${kieu}]`), q('[data-loc=muc]').value);
+        veViec();
       })
   );
   q('[data-loc=nv]').oninput = e => loc(q('[data-ds=nv]'), e.target.value);
@@ -4008,7 +4246,7 @@ function hopGiao(r, ngay, xong, san = {}) {
       (b.onclick = () => {
         q(`[data-ds=${b.dataset.het === 'nv' ? 'nv' : kieu}]`)
           .querySelectorAll('label:not([hidden]) input')
-          .forEach(i => (i.checked = true));
+          .forEach(i => (i.dataset.viec ? i.checked || tichViec(i.dataset.viec, true) : (i.checked = true)));
         tinh();
       })
   );
@@ -4020,6 +4258,7 @@ function hopGiao(r, ngay, xong, san = {}) {
             .querySelectorAll('input')
             .forEach(i => (i.checked = false))
         );
+        if (b.dataset.bo === 'muc') rieng.clear();
         tinh();
         d.querySelector(`[data-het=${b.dataset.bo}]`).focus();
       })
@@ -4027,14 +4266,22 @@ function hopGiao(r, ngay, xong, san = {}) {
   q('#gluu').onclick = async e => {
     const bd = docGio(q('#gb1').value),
       kt = docGio(q('#gb2').value),
-      l = loiGio(bd, kt);
+      k = tinhGio(),
+      sai = k.dong.findIndex(x => x.sai);
+    if (sai >= 0) {
+      loiHop(d, 'Chưa giao việc. Số phút thực hiện phải là số nguyên lớn hơn 0, hoặc để trống.');
+      return q(`.utd[data-i="${sai}"] [data-phut]`).focus();
+    }
+    // Có số phút thì mỗi việc một giờ riêng, việc để trống dùng giờ dự kiến chung
+    const gio = k.dong.map(x => (x.trong ? [bd, kt] : gioDung(bd) ? [gioP(x.a), gioP(x.b)] : ['', ''])),
+      l = gio.map(([a, b]) => loiGio(a, b)).find(Boolean) || (k.qua24 ? 'Tổng số phút vượt quá một ngày làm việc, hãy giảm bớt' : '');
     if (l) return loiHop(d, l + '.');
     if (loiND(d, q('#dstc'), ndCua, 'Chưa giao việc')) return;
     const muc = cacMuc(),
-      dong = co('nv').flatMap(m => muc.map(x => [0, ngay, m, ...x, LOAI[q('#gl').value], bd, kt, q('#gc').value, chuND(ndCua(khoaTC(x)))]));
+      dong = co('nv').flatMap(m => muc.map((x, i) => [0, ngay, m, ...x, LOAI[q('#gl').value], ...gio[i], q('#gc').value, chuND(ndCua(khoaTC(x)))]));
     if (dong.length > 2000) return loiHop(d, 'Mỗi lần giao tối đa 2.000 dòng.');
     const b = e.target;
-    b.disabled = true;
+    dangGui = b.disabled = true;
     b.textContent = 'Đang giao…';
     loiHop(d, '');
     try {
@@ -4046,7 +4293,7 @@ function hopGiao(r, ngay, xong, san = {}) {
     } catch (x) {
       loiHop(d, x.message);
     } finally {
-      b.textContent = 'Giao việc';
+      dangGui = false;
       tinh();
     }
   };
@@ -4061,7 +4308,7 @@ function hopGiao(r, ngay, xong, san = {}) {
     q('#gd').onchange = async e => {
       const n = e.target.value;
       if (n < '2020' || n === ngay) return;
-      e.target.disabled = q('#gluu').disabled = true;
+      dangGui = e.target.disabled = q('#gluu').disabled = true;
       loiHop(d, '');
       try {
         await san.doiNgay(n, { nv: co('nv'), loai: q('#gl').value, bd: docGio(q('#gb1').value), kt: docGio(q('#gb2').value), gc: q('#gc').value });
@@ -4069,7 +4316,7 @@ function hopGiao(r, ngay, xong, san = {}) {
       } catch (x) {
         loiHop(d, x.message);
         e.target.value = ngay;
-        e.target.disabled = false;
+        dangGui = e.target.disabled = false;
         tinh();
       }
     };

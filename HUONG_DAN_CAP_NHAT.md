@@ -151,6 +151,13 @@ Bản này gồm cả đợt 28. **Chưa đưa đợt 28 lên** thì làm theo c
 2. **GitHub ngay sau đó:** kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
 3. Chờ Cloudflare báo xong, tải lại web bằng Ctrl+F5, tải file mẫu giao việc mới. File mẫu cũ vẫn dùng được nếu có cột TIEU_CHI và đã điền nội dung cho các dòng LSX.
 
+## Đợt 30: số phút và giờ tự động khi giao việc
+Bản này gồm cả đợt 28 và 29. `Code.gs` giống hệt đợt 29. **Chưa đưa đợt 28 hoặc 29 lên** thì làm theo các bước của đợt đó ở trên với các file này. Đã đưa đợt 29 lên rồi thì không cần dán `Code.gs`, không cần `nangCap`:
+1. **GitHub:** kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần. Chờ Cloudflare báo xong, tải lại web bằng Ctrl+F5.
+2. **Apps Script (nếu còn dùng link /exec):** dán lại `Css`, `Java`, bấm Ctrl+S, rồi triển khai phiên bản mới như mục B.
+
+Cột Định mức theo LSX lấy từ cột L DINH_MUC_PHUT của sheet DINH_MUC. LSX chưa nhập thì hộp ghi "Chưa có định mức", trừ khi dòng có TONG_DINH_MUC.
+
 ## A. Đưa lên GitHub
 1. Mở file trong repo, bấm biểu tượng bút chì. Hoặc dùng **Add file → Upload files** như trên.
 2. **Ctrl+A** rồi dán nội dung mới, bấm **Commit changes** vào `main`.
