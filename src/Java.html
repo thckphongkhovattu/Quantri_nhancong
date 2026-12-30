@@ -1621,8 +1621,11 @@ const chuTrungGio = ds =>
     : '';
 /** Tiêu chí hoàn thành của một việc, trống nếu việc không có. */
 const oTC = x => (x.tc ? `<div class="tc"><b>Tiêu chí:</b>${x.tc.includes('\n') ? '\n' : ' '}${esc(x.tc)}</div>` : '');
-/** Tiêu chí ghi sẵn trong danh mục: theo tên công việc; LSX thì theo dòng "Sản xuất" nếu có. Cùng quy tắc với tieuChiSan_ trong Code.gs. */
-const tcSan = (r, viec) => r.viec.find(x => tron(x.ten) === tron(viec || 'Sản xuất'))?.tieuChi || '';
+/** Nội dung có sẵn của một công việc: tiêu chí trong danh mục, không có thì chính tên công việc; trống với việc Khác và việc theo LSX. Cùng quy tắc với tieuChiSan_ trong Code.gs. */
+const tcSan = (r, viec) => {
+  const x = r.viec.find(o => tron(o.ten) === tron(viec || 'Sản xuất'));
+  return x ? x.tieuChi || (laKhac(x.ten) || tron(x.ten) === tron('Sản xuất') ? '' : x.ten) : '';
+};
 /* Nội dung công việc: tích chọn trong danh mục CONG_VIEC, mục Khác thì ghi rõ. laKhac, gonND, mauND, docND cùng quy tắc với Code.gs, sửa một bên thì sửa cả hai. */
 const laKhac = ten => /^KHAC( ?\(|$)/.test(tron(ten));
 const gonND = v =>
@@ -1681,7 +1684,22 @@ const tomND = o => [...o.chon, ...(o.co ? [o.chu.trim() ? 'Khác: ' + o.chu.trim
 const oND = (o, id, ten) => {
   const dong = (thuoc, chu, phu, co, khoa) =>
     `<label><input type="checkbox" ${thuoc} ${co ? 'checked' : ''} ${khoa ? 'disabled' : ''}><span>${esc(chu)}${phu ? `<small>${phu}</small>` : ''}</span></label>`;
-  return `<div class="nd" data-nd="${esc(id)}" role="group" aria-label="Nội dung công việc của ${esc(ten)}"><b>${esc(ten)}</b><details><summary><span>${esc(tomND(o))}</span></summary><div class="ndds">${o.muc.map((m, i) => dong(`data-ndv="${i}"`, m.v, m.phu, o.chon.includes(m.v))).join('')}${o.khac ? dong('data-ndk', o.khac, o.bb ? 'Công việc này bắt buộc ghi rõ nội dung' : '', o.co, o.bb) : ''}</div></details><input data-ndc maxlength="200" aria-label="Ghi rõ nội dung khác của ${esc(ten)}" placeholder="Ghi rõ nội dung khác" value="${esc(o.chu)}" ${o.co ? '' : 'hidden'}></div>`;
+  return `<div class="nd" data-nd="${esc(id)}" role="group" aria-label="Nội dung công việc của ${esc(ten)}, bắt buộc"><span class="ndten"><b>${esc(ten)}</b><i title="Bắt buộc" aria-hidden="true">*</i></span><details><summary><span>${esc(tomND(o))}</span></summary><div class="ndds">${o.muc.map((m, i) => dong(`data-ndv="${i}"`, m.v, m.phu, o.chon.includes(m.v))).join('')}${o.khac ? dong('data-ndk', o.khac, o.bb ? 'Công việc này bắt buộc ghi rõ nội dung' : '', o.co, o.bb) : ''}</div></details><input data-ndc maxlength="200" aria-label="Ghi rõ nội dung khác của ${esc(ten)}" placeholder="Ghi rõ nội dung khác" value="${esc(o.chu)}" ${o.co ? '' : 'hidden'}><p class="ndloi" hidden></p></div>`;
+};
+/** Lý do chưa lưu được nội dung của một việc, trống là đủ. Máy chủ kiểm tra lại ở kiemND_. */
+const thieuND = o =>
+  o.co && !o.chu.trim()
+    ? 'Ghi rõ nội dung khác'
+    : !chuND(o)
+      ? 'Chưa chọn nội dung công việc'
+      : chuND(o).length > 500
+        ? 'Nội dung dài quá 500 ký tự, hãy chọn bớt'
+        : '';
+const hienLoiND = (h, loi) => {
+  const p = h.querySelector('.ndloi');
+  h.classList.toggle('sai', !!loi);
+  p.hidden = !loi;
+  p.textContent = loi;
 };
 /** Nối các ô oND trong khung với dữ liệu. lay(id) trả đối tượng taoND của ô đó. */
 const ganND = (khung, lay) => {
@@ -1696,6 +1714,10 @@ const ganND = (khung, lay) => {
     o.chu = chu.value;
     chu.hidden = !o.co;
     h.querySelector('summary span').textContent = tomND(o);
+    if (h.classList.contains('sai')) {
+      hienLoiND(h, thieuND(o));
+      if (!khung.querySelector('.nd.sai')) loiHop(khung.closest('dialog'), ''); // đã bổ sung đủ
+    }
     if (e.target === khac && o.co) chu.focus();
   };
   // Mỗi lúc chỉ mở một danh sách
@@ -1709,18 +1731,26 @@ const ganND = (khung, lay) => {
     true
   );
 };
-/** Ô đầu tiên chọn Khác mà chưa ghi rõ, hoặc dài quá mức lưu được: báo lỗi trong hộp d, trả true. */
-const loiND = (d, khung, lay) => {
-  for (const h of khung.querySelectorAll('[data-nd]')) {
-    const o = lay(h.dataset.nd),
-      thieu = o.co && !o.chu.trim();
-    if (!thieu && chuND(o).length <= 500) continue;
-    loiHop(d, `${h.querySelector('b').textContent}: ${thieu ? 'ghi rõ nội dung khác.' : 'nội dung công việc dài quá 500 ký tự, hãy chọn bớt.'}`);
-    h.scrollIntoView({ block: 'nearest' });
-    h.querySelector(thieu ? '[data-ndc]' : 'summary').focus();
-    return true;
-  }
-  return false;
+/** Chặn lưu khi còn ô thiếu nội dung: tô đỏ mọi ô thiếu, báo tổng số trong hộp d, đưa con trỏ tới ô đầu tiên. Trả true nếu bị chặn. dau: câu mở đầu, ví dụ "Chưa giao việc". */
+const loiND = (d, khung, lay, dau) => {
+  const sai = [...khung.querySelectorAll('[data-nd]')].filter(h => {
+    const l = thieuND(lay(h.dataset.nd));
+    hienLoiND(h, l);
+    return l;
+  });
+  if (!sai.length) return false;
+  const [h] = sai,
+    ten = sai.map(x => x.querySelector('b').textContent);
+  loiHop(
+    d,
+    sai.length === 1
+      ? `${dau}. ${ten[0]}: ${h.querySelector('.ndloi').textContent.toLowerCase()}.`
+      : `${dau}. ${sai.length} việc còn thiếu nội dung công việc: ${ten.slice(0, 5).join(', ')}${ten.length > 5 ? ` và ${ten.length - 5} việc khác` : ''}.`
+  );
+  h.querySelector(lay(h.dataset.nd).co ? '[data-ndc]' : 'summary').focus({ preventScroll: true });
+  d.querySelector('.loi').scrollIntoView({ block: 'nearest' });
+  h.scrollIntoView({ block: 'nearest' });
+  return true;
 };
 /** Cột của các bảng việc. het: lọc theo cột này thì hiện cả việc đã kết thúc. */
 const COT_VIEC = {
@@ -3876,8 +3906,8 @@ function hopGiao(r, ngay, xong, san = {}) {
   <div class="hai"><fieldset><legend>Người làm</legend><input type="search" data-loc="nv" aria-label="Tìm người" placeholder="Tìm tên, MSNV, nhóm" style="width:100%"><div class="ds" data-ds="nv">${coMat.map(x => dong('nv', x.msnv, x.ten, `${x.msnv}${x.to ? ', ' + tenTo(x.to) : ''}`, conNV(x))).join('') || `<p class="trong">${vang.length ? 'Mọi người đều vắng ngày này.' : 'Chưa có người trong nhóm.'}</p>`}</div>${nutChon('nv', 'người')}${vang.length ? `<p class="phu dsvang">${ic('vang')}<span>Vắng ngày này, không giao được (${vang.length}): ${vang.map(x => esc(x.ten)).join(', ')}</span></p>` : ''}</fieldset>
   <fieldset><legend>Việc</legend><div class="bar"><div class="seg" role="group" aria-label="Loại việc"><button type="button" data-kieu="lsx" aria-pressed="true">LSX ngày (${lsx.length})</button><button type="button" data-kieu="thang" aria-pressed="false">LSX tháng (${thang.length})</button><button type="button" data-kieu="viec" aria-pressed="false">Công việc (${r.viec.length})</button></div><input type="search" data-loc="muc" aria-label="Tìm việc" placeholder="Tìm mã, tên việc" style="flex:1 1 100%;min-width:0"></div>
   <div class="ds" data-ds="lsx">${lsx.map(x => dong('lsx', x.lsx, x.lsx, [soLan(x.lsx) && `Đã giao ${soLan(x.lsx)} lần`, x.moTa, x.to && tenTo(x.to), x.loai.map(i => LOAI[i]).join(', ')].filter(Boolean).join(' · '), dmCua(x))).join('') || '<p class="trong">${coLSX()} Có thể giao theo công việc.</p>'}</div><div class="ds" data-ds="thang" hidden>${thang.map(x => dong('thang', x.lsx, x.lsx, [soLan(x.lsx) && `Đã giao ${soLan(x.lsx)} lần`, x.moTa, x.to && tenTo(x.to)].filter(Boolean).join(' · '), dmCua(x))).join('') || '<p class="trong">Tháng này chưa có LSX.</p>'}</div><div class="ds" data-ds="viec" hidden>${r.viec.map(x => dong('viec', x.ten, x.ten, x.tieuChi)).join('')}</div>${nutChon('muc', 'việc')}</fieldset></div>
-  <fieldset class="khungtc" id="ktc" hidden><legend>Tiêu chí hoàn thành</legend><div class="bar"><span class="phu" style="flex:1 1 260px">Chọn một hoặc nhiều nội dung trong danh sách công việc. Chọn Khác thì ghi rõ nội dung.</span><button type="button" id="chep">Chép ô đầu vào các ô trống</button></div><div class="dstc" id="dstc"></div></fieldset>
-  <p class="loi" role="alert"></p><div class="bar"><span id="gtong" class="phu" role="status" style="flex:1"></span><button type="button" data-huy>Đóng</button><button class="p" type="button" id="gluu" disabled>Giao việc</button></div>`
+  <fieldset class="khungtc" id="ktc" hidden><legend>Tiêu chí hoàn thành</legend><div class="bar"><span class="phu" style="flex:1 1 260px"><b class="batbuoc">Bắt buộc.</b> Chọn một hoặc nhiều nội dung trong danh sách công việc. Chọn Khác thì ghi rõ nội dung.</span><button type="button" id="chep">Chép ô đầu vào các ô trống</button></div><div class="dstc" id="dstc"></div></fieldset>
+  <p class="loi chan" role="alert"></p><div class="bar"><span id="gtong" class="phu" role="status" style="flex:1"></span><button type="button" data-huy>Đóng</button><button class="p" type="button" id="gluu" disabled>Giao việc</button></div>`
   );
   const q = s => d.querySelector(s),
     co = n => [...d.querySelectorAll(`[data-${n}]:checked`)].map(i => i.dataset[n]);
@@ -3900,6 +3930,7 @@ function hopGiao(r, ngay, xong, san = {}) {
       k = JSON.stringify(ds);
     if (k === dangVe) return;
     dangVe = k;
+    loiHop(d, '');
     q('#ktc').hidden = !ds.length;
     q('#chep').hidden = ds.length < 2;
     q('#dstc').innerHTML = ds.map(m => oND(ndCua(khoaTC(m)), khoaTC(m), m[0] || m[1])).join('');
@@ -3998,7 +4029,7 @@ function hopGiao(r, ngay, xong, san = {}) {
       kt = docGio(q('#gb2').value),
       l = loiGio(bd, kt);
     if (l) return loiHop(d, l + '.');
-    if (loiND(d, q('#dstc'), ndCua)) return;
+    if (loiND(d, q('#dstc'), ndCua, 'Chưa giao việc')) return;
     const muc = cacMuc(),
       dong = co('nv').flatMap(m => muc.map(x => [0, ngay, m, ...x, LOAI[q('#gl').value], bd, kt, q('#gc').value, chuND(ndCua(khoaTC(x)))]));
     if (dong.length > 2000) return loiHop(d, 'Mỗi lần giao tối đa 2.000 dòng.');
@@ -4070,13 +4101,14 @@ function suaViec(r, x) {
       `<div class="luoi4"><label class="o" for="sd">Ngày<input type="date" id="sd" value="${x.d}" ${dau}></label><label class="o" for="sn">Người làm<select id="sn" ${dau}>${nguoi.map(n => `<option value="${n.msnv}" ${n.msnv === x.msnv ? 'selected' : ''}>${esc(n.ten)} (${n.msnv})</option>`).join('')}</select></label>
   <label class="o" for="sv">${x.lsx ? 'LSX' : 'Công việc'}<select id="sv" ${dau}>${nd.map(v => `<option ${v === tenViec(x) ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label><label class="o" for="sl">Loại giờ<select id="sl">${LOAI.map((t, i) => `<option ${i === x.loai ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
   ${x.tg ? '' : oGio('s1', 'Dự kiến bắt đầu', x.dbd) + oGio('s2', 'Dự kiến kết thúc', x.dkt)}${oGio('s3', 'Bắt đầu thực tế', x.bd)}${oGio('s4', 'Kết thúc thực tế', x.kt)}${x.tg ? '' : `<label class="o" for="s5">Tiến độ<select id="s5">${chonTD(x.td)}</select></label>`}</div>${x.tg ? '' : '<div id="st" style="margin-bottom:12px"></div>'}<div class="hai"><label class="o" for="sg">Ghi chú khi giao<input id="sg" maxlength="200" value="${esc(x.ghiChu)}"></label><label class="o" for="s6">Ghi chú kết quả<input id="s6" maxlength="200" value="${esc(x.gn)}"></label></div>
-  <p class="phu">${dau ? 'Việc đã bắt đầu nên không đổi được ngày, người và nội dung. ' : ''}${x.tg ? 'Việc tự ghi cần đủ giờ bắt đầu và kết thúc.' : 'Để trống giờ thực tế nếu việc chưa làm. Kết thúc khi tiến độ dưới 100% thì cần ghi chú kết quả.'}</p><p class="loi" role="alert"></p><div class="bar"><button type="button" data-huy>Đóng</button><button class="p" type="button" id="sluu">Lưu thay đổi</button></div>`
+  <p class="phu">${dau ? 'Việc đã bắt đầu nên không đổi được ngày, người và nội dung. ' : ''}${x.tg ? 'Việc tự ghi cần đủ giờ bắt đầu và kết thúc.' : 'Để trống giờ thực tế nếu việc chưa làm. Kết thúc khi tiến độ dưới 100% thì cần ghi chú kết quả.'}</p><p class="loi chan" role="alert"></p><div class="bar"><button type="button" data-huy>Đóng</button><button class="p" type="button" id="sluu">Lưu thay đổi</button></div>`
     );
     const v = i => d.querySelector('#' + i).value;
     chuanGio(d);
     d.addEventListener('close', () => xong(kq));
     // Đổi sang công việc khác thì lấy tiêu chí của việc mới, trừ khi người dùng đã tự chọn
-    let nc = taoND(r, x.viec, x.tc || ''),
+    const goc = x.tc || (x.tg ? '' : tcSan(r, x.viec)); // việc cũ còn trống thì điền sẵn như lúc giao; việc theo LSX thì phải chọn
+    let nc = taoND(r, x.viec, goc),
       ncCu = chuND(nc);
     const st = d.querySelector('#st'),
       veND = () => (st.innerHTML = oND(nc, 'sua', 'Tiêu chí hoàn thành'));
@@ -4087,15 +4119,15 @@ function suaViec(r, x) {
         d.querySelector('#sv').onchange = e => {
           const viec = e.target.value,
             giu = chuND(nc) !== ncCu;
-          nc = taoND(r, viec, giu ? chuND(nc) : viec === x.viec ? x.tc || '' : tcSan(r, viec));
+          nc = taoND(r, viec, giu ? chuND(nc) : viec === x.viec ? goc : tcSan(r, viec));
           if (!giu) ncCu = chuND(nc);
           veND();
         };
     }
     d.querySelector('#sluu').onclick = async e => {
       const b = e.target,
-        giuTC = !!st && v('sv') === tenViec(x) && chuND(nc) === ncCu; // không đổi tiêu chí thì không gửi, việc cũ vẫn sửa giờ được
-      if (st && !giuTC && loiND(d, st, () => nc)) return;
+        giuTC = !!st && v('sv') === tenViec(x) && chuND(nc) === ncCu; // không đổi tiêu chí thì không gửi, chữ tự do cũ được giữ
+      if (st && !(giuTC && x.tc) && loiND(d, st, () => nc, 'Chưa lưu thay đổi')) return;
       b.disabled = true;
       b.textContent = 'Đang lưu…';
       try {
@@ -4142,9 +4174,9 @@ const COT_G = [
   [
     'TIEU_CHI',
     40,
-    'tc',
-    'Chọn trong DANH_MUC, trống thì lấy theo CONG_VIEC',
-    'Nội dung công việc, chép đúng tên ở cột CONG_VIEC của trang DANH_MUC. Nhiều nội dung thì cách nhau dấu chấm phẩy. Để trống thì lấy tiêu chí ghi sẵn của công việc đó. Nội dung ngoài danh mục bị báo lỗi và không ghi.',
+    'bb',
+    'Bắt buộc. Riêng dòng điền CONG_VIEC được để trống',
+    'Nội dung công việc, chép đúng tên ở cột CONG_VIEC của trang DANH_MUC. Nhiều nội dung thì cách nhau dấu chấm phẩy. Dòng điền LSX mà để trống cột này bị chặn. Dòng điền CONG_VIEC mà để trống thì hệ thống lấy theo chính công việc đó. Nội dung ngoài danh mục cũng bị chặn.',
     'Giao hàng; 5S'
   ],
   [
@@ -4161,8 +4193,9 @@ const HD_CHUNG = [
   'Mỗi dòng ở trang tính GIAO_VIEC là một việc của một người. Một người nhiều việc thì chép thêm dòng.',
   'Dòng để trống cả LSX và CONG_VIEC được bỏ qua. Mỗi file tối đa 2.000 dòng.',
   'Việc trùng người, ngày, nội dung, loại giờ và giờ bắt đầu dự kiến với việc đã giao thì được bỏ qua.',
+  'Nội dung công việc là bắt buộc: dòng điền LSX phải có TIEU_CHI, chọn Khác thì phải có NOI_DUNG_KHAC. Dòng thiếu bị chặn, không ghi vào hệ thống.',
   'Trang DANH_MUC xếp LSX theo nhóm. Cột TINH_TRANG là số giờ đã giao của LSX trong tháng, cộng mọi nhóm; để trống là chưa giao.',
-  'Sau khi chọn file, hệ thống báo lỗi từng dòng để bạn xem trước, rồi mới ghi.'
+  'Sau khi chọn file, hệ thống báo lỗi từng dòng để bạn xem trước, rồi mới ghi. Sửa các dòng bị chặn rồi import lại cả file, việc đã giao được bỏ qua.'
 ];
 // Các cột điền sẵn để tìm đúng việc, giống nhau ở file bắt đầu và file kết thúc
 const COT_TIM = [
@@ -4312,7 +4345,7 @@ function hopExcel(r, ngay, giaoXong, ketXong, khoang) {
       `<div><b>${ten}</b><p class="phu">${mo}</p><button type="button" data-mau="${k}">Tải file mẫu</button><button type="button" class="p" data-nhap="${k}">Chọn file để import</button><input type="file" accept=".xlsx" data-tep="${k}" hidden></div>`;
   const d = moHop(
     'Import Excel, ' + khoang,
-    `<div class="cacthe">${the('giao', 'Giao việc', `File mẫu có sẵn người trong nhóm (trừ người vắng), danh mục công việc và LSX của ngày ${vn(ngay)}.`)}${the('bat', 'Bắt đầu việc', `File mẫu có sẵn ${viecMau(r, 0).length} việc chưa bắt đầu ${khoang}, chỉ cần điền giờ bắt đầu.`)}${the('ket', 'Kết thúc việc', `File mẫu có sẵn ${viecMau(r, 0, 1).length} việc chưa kết thúc ${khoang}, chỉ cần điền giờ, tiến độ, ghi chú, hoặc báo hủy kèm nguyên nhân.`)}</div><p class="phu mucmau">Màu cột trong file mẫu: ${Object.values(
+    `<div class="cacthe">${the('giao', 'Giao việc', `File mẫu có sẵn người trong nhóm (trừ người vắng), danh mục công việc và LSX của ngày ${vn(ngay)}. Dòng điền LSX bắt buộc có nội dung công việc ở cột TIEU_CHI.`)}${the('bat', 'Bắt đầu việc', `File mẫu có sẵn ${viecMau(r, 0).length} việc chưa bắt đầu ${khoang}, chỉ cần điền giờ bắt đầu.`)}${the('ket', 'Kết thúc việc', `File mẫu có sẵn ${viecMau(r, 0, 1).length} việc chưa kết thúc ${khoang}, chỉ cần điền giờ, tiến độ, ghi chú, hoặc báo hủy kèm nguyên nhân.`)}</div><p class="phu mucmau">Màu cột trong file mẫu: ${Object.values(
       MUC
     )
       .map(m => `<span><s style="--c:${m.dam}"></s>${m.ten}</span>`)
@@ -4344,11 +4377,11 @@ function hopExcel(r, ngay, giaoXong, ketXong, khoang) {
   );
 }
 /** Khung xem trước dùng chung ở #xem. o: {ten, chu, loi, nut, ghi}; ghi() chạy khi bấm nút, xong thì đóng khung. */
-function xemFile({ ten, chu, loi, nut, ghi }) {
+function xemFile({ ten, chu, loi, nut, ghi, canh = '' }) {
   const o = $('#xem');
   if (!o) return;
   const dong = () => (o.innerHTML = '');
-  o.innerHTML = `<div class="box" style="margin:0"><h4>Kiểm tra file ${esc(ten)}</h4><p role="status">${chu}</p><div class="bar">${nut ? `<button class="p" id="ghi">${nut}</button>` : ''}<button id="huy">${nut ? 'Hủy' : 'Đóng'}</button></div></div>`;
+  o.innerHTML = `<div class="box" style="margin:0"><h4>Kiểm tra file ${esc(ten)}</h4><p role="status">${chu}</p>${loi.length ? `<p class="loi chan" role="alert">Đã chặn ${loi.length} dòng, không ghi vào hệ thống. ${canh}Sửa các dòng bên dưới trong file Excel rồi import lại.${nut ? ' Các dòng đúng vẫn lưu được.' : ''}</p>` : ''}<div class="bar">${nut ? `<button class="p" id="ghi">${nut}</button>` : ''}<button id="huy">${nut ? 'Hủy' : 'Đóng'}</button></div></div>`;
   veDs(o.firstChild, 'Dòng lỗi, không ghi', loi, 'loi');
   $('#huy').onclick = dong;
   o.scrollIntoView({ block: 'nearest' });
@@ -4375,6 +4408,7 @@ async function nhapGiao(f, ngay, xong) {
   xemFile({
     ten: f.name,
     chu: `${k.moi} việc sẽ giao. ${k.trung} việc đã giao trước đó, bỏ qua. ${k.loi.length} dòng lỗi.`,
+    canh: (n => (n ? `Có ${n} dòng thiếu nội dung công việc. ` : ''))(k.loi.filter(x => /^(Thiếu nội dung|Chọn Khác)/.test(x[1])).length),
     loi: k.loi,
     nut: k.moi && `Giao ${k.moi} việc`,
     ghi: async () => {
@@ -4432,7 +4466,7 @@ async function nhapKet(f, ngay, xong) {
 /** Đọc trang tính GIAO_VIEC (hoặc trang đầu tiên) thành các dòng như api giao nhận. */
 const docGiao = async f => {
   const [{ dong }] = await docCot(f, [
-    { sheet: 'GIAO_VIEC', cot: tenCot(COT_G), tuy: ['HO_TEN', 'TIEU_CHI', 'NOI_DUNG_KHAC', 'GHI_CHU'], ten: 'giao việc' }
+    { sheet: 'GIAO_VIEC', cot: tenCot(COT_G), tuy: ['HO_TEN', 'NOI_DUNG_KHAC', 'GHI_CHU'], ten: 'giao việc' }
   ]);
   const ds = dong
     .map(([so, n, m, , l, v, g, a, b, t, k, c]) => [

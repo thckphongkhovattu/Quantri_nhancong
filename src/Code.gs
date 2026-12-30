@@ -346,9 +346,12 @@ const viec_ = moi =>
       .filter(r => r[1])
       .map(r => ({ ten: String(r[1]), tieuChi: chuTC_(r[2]) }))
   );
-/** Tiêu chí ghi sẵn trong CONG_VIEC, trả hàm tra theo tên công việc. Việc theo LSX tra theo dòng "Sản xuất", không có dòng đó thì trống. */
+/**
+ * Nội dung có sẵn của một công việc trong CONG_VIEC, trả hàm tra theo tên: tiêu chí ở cột C, không có thì chính tên công việc.
+ * Trống với việc Khác (phải ghi rõ) và việc theo LSX (người giao phải chọn), trừ khi CONG_VIEC có dòng "Sản xuất" kèm tiêu chí.
+ */
 const tieuChiSan_ = ds => {
-  const m = new Map(ds.map(x => [tron_(x.ten), x.tieuChi]));
+  const m = new Map(ds.map(x => [tron_(x.ten), x.tieuChi || (laKhac_(x.ten) || tron_(x.ten) === tron_(SX_) ? '' : x.ten)]));
   return viec => m.get(tron_(viec)) || '';
 };
 /* Nội dung công việc (cột TIEU_CHI): chỉ nhận tên công việc trong CONG_VIEC, tiêu chí ghi sẵn của chính công việc đó, hoặc "Khác: nội dung ghi rõ". Nhiều nội dung cách nhau dấu ;
@@ -391,9 +394,10 @@ const docND_ = (v, mau) => {
   }
   return kq;
 };
+const THIEU_ND_ = 'Thiếu nội dung công việc. Chọn trong danh sách công việc; trong file Excel thì điền cột TIEU_CHI';
 /**
  * Hàm kiểm tra nội dung công việc của một việc giao. danhMuc: viec_(). Trả hàm (viec, tc, khac, cu, cungViec) -> {v} hoặc {loi}.
- * tc null: lấy theo CONG_VIEC; khac: ô NOI_DUNG_KHAC của file import; cu: nội dung đang lưu của việc đang sửa, vẫn được chọn lại, kể cả chữ gõ tự do từ trước đợt 27; cungViec: việc đó không đổi nội dung, giữ nguyên thì luôn nhận.
+ * Nội dung là bắt buộc (đợt 29): để trống thì báo lỗi, kể cả việc cũ đang trống. tc null: lấy nội dung có sẵn của công việc, xem tieuChiSan_; khac: ô NOI_DUNG_KHAC của file import; cu: nội dung đang lưu của việc đang sửa, vẫn được chọn lại, kể cả chữ gõ tự do từ trước đợt 27; cungViec: việc đó không đổi nội dung, giữ nguyên thì luôn nhận.
  */
 function kiemND_(danhMuc) {
   const san = tieuChiSan_(danhMuc),
@@ -401,7 +405,7 @@ function kiemND_(danhMuc) {
     nho = new Map();
   return (viec, tc, khac, cu, cungViec) => {
     const o = chu_(khac);
-    if (cungViec && !o && (tc == null || gonND_(tc) === gonND_(cu))) return { v: cu };
+    if (cungViec && cu && !o && (tc == null || gonND_(tc) === gonND_(cu))) return { v: cu };
     if (!nho.has(viec)) nho.set(viec, mauND_(ten.concat(san(viec))));
     let mau = nho.get(viec);
     if (cu && docND_(cu, mau).sai.length) mau = mauND_(ten.concat(san(viec), cu));
@@ -412,6 +416,7 @@ function kiemND_(danhMuc) {
     if (o && !ten.some(laKhac_)) return { loi: 'Danh mục CONG_VIEC không có mục Khác nên không nhận NOI_DUNG_KHAC' };
     if ((k.co || laKhac_(viec)) && !chu) return { loi: 'Chọn Khác thì phải ghi rõ nội dung' };
     const v = k.chon.concat(chu ? 'Khác: ' + chu : []).join('; ');
+    if (!v) return { loi: THIEU_ND_ };
     return v.length > 500 ? { loi: 'Nội dung công việc dài quá 500 ký tự, hãy chọn bớt' } : { v: chuTC_(v) };
   };
 }
@@ -1162,7 +1167,7 @@ const bangViec_ = ds => new Map(ds.map(x => [hoa_(x.ten), x.ten])),
   bangLoai_ = () => new Map(LOAI_.map(x => [hoa_(x), x]));
 /**
  * Kiểm tra các dòng giao. dong: [[số dòng, ngày, MSNV, LSX, công việc, loại giờ, giờ bắt đầu, giờ kết thúc, ghi chú, tiêu chí, nội dung khác]].
- * Tiêu chí phải theo danh mục, xem kiemND_. Không gửi (null) thì lấy theo CONG_VIEC, hoặc giữ như cũ nếu đang sửa mà không đổi nội dung việc; gửi chuỗi trống là cố ý để trống.
+ * Tiêu chí phải theo danh mục, xem kiemND_. Không gửi (null) thì lấy theo CONG_VIEC, hoặc giữ như cũ nếu đang sửa mà không đổi nội dung việc; không được để trống.
  * Trả {ds, loi}. Dùng chung cho giao tay, import và sửa. giu: LSX hoặc việc đang có của dòng đang sửa, được giữ dù đã rời danh mục.
  */
 function kiemGiao_(u, ns, dong, giu) {
@@ -2927,6 +2932,7 @@ function dongBo_(s, dau, n, sua) {
       if (l) nhacDong(l);
     }
     if (day && vuaGiao && !tg && !bo && r[22] === '') r[22] = (san = san || tieuChiSan_(viec_(true)))(r[5]);
+    if (day && vuaGiao && !tg && !bo && r[22] === '') nhacDong('thiếu TIEU_CHI, cần ghi nội dung công việc');
     r[15] = bd && kt ? phutCong_(r[7], bd, kt) : '';
     if (tienDo_(r[18]) === null) nhacDong('TIEN_DO cần từ 0 đến 100');
     else if (!tg && r[16] === TT_[2] && r[18] < 100 && !String(r[19]).trim()) nhacDong(`kết thúc ở ${r[18]}% thì cần GHI_CHU_NV`);
