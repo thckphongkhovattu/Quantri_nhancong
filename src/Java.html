@@ -2634,6 +2634,25 @@ function hopCanDoi(x, r, ma) {
 }
 
 /* ---- Dashboard theo tổ, theo nhóm ---- */
+/**
+ * Số thẻ trên một hàng ở khối Chi tiết: đủ chỗ thì tất cả một hàng; không đủ thì ít hàng nhất, các hàng đều nhau nhất.
+ * n: số thẻ, rong: bề rộng của khối, tính bằng px.
+ */
+const cotThe = (n, rong) => {
+  const max = Math.max(1, Math.floor((rong + 12) / 262)), // mỗi thẻ rộng ít nhất 250, cách nhau 12
+    du = c => Math.ceil(n / c) * c - n;
+  if (n < 2) return Math.min(max, 3); // một thẻ thì không kéo dài hết màn hình
+  let c = Math.min(n, max);
+  for (let i = c; Math.ceil(n / i) === Math.ceil(n / Math.min(n, max)); i--) if (du(i) < du(c)) c = i;
+  return c;
+};
+/** Đặt số cột; thẻ rộng từ 404 thì nhãn và số nằm chung một dòng (không dùng @container vì nó làm mất subgrid). */
+const xepThe = o => {
+  const c = cotThe(o.children.length, o.clientWidth);
+  o.style.setProperty('--cot', c);
+  o.classList.toggle('rong', (o.clientWidth + 12) / c - 12 >= 404);
+};
+const doThe = new ResizeObserver(ds => ds.forEach(x => xepThe(x.target)));
 const D = { xem: 'to', to: '', nhom: '', loai: '', anKPI: false, anLsx: false, boQL: false }; // xem: 'to' hoặc 'nhom'; to, nhom: bộ lọc; anKPI, anLsx: đang ẩn bảng
 async function dash(giu) {
   MOI = false;
@@ -2733,7 +2752,7 @@ async function dash(giu) {
               .join('')}</div>`
           : '';
     const cacThe = () =>
-      `<div class="t3">${the
+      `<div class="cthe">${the
         .map(ten => {
           const a = ds.filter(x => khoaV(x, xem) === ten),
             k = dem3(a),
@@ -2743,18 +2762,15 @@ async function dash(giu) {
               ? ['#c62828', k.tre + ' việc quá hạn', 'tre']
               : k.giao
                 ? ['#00796b', 'Đúng tiến độ', 'ok']
-                : ['#56657d', 'Chưa giao việc', 'gio'];
-          return `<div class="box the" style="--c:${tt[0]}"><div class="dau"><h4>${esc(ten)} <span class="phu">${n.tong} người</span> <span class="hnsu"><span class="nsu" title="Nhân sự đã được giao việc">Đã giao <b>${n.giao}</b></span> <span class="nsu con" title="Nhân sự chưa được giao việc">Còn lại <b>${n.con}</b></span>${n.vang ? ` <span class="nsu nghi" title="Nhân sự vắng mọi ngày đang xem">Vắng <b>${n.vang}</b></span>` : ''}</span></h4><span class="pil">${ic(tt[2])}${tt[1]}</span></div>
-        <div class="giua"><div class="vong" style="--p:${p}%"><div><b>${p}%</b><small>việc xong</small></div></div><dl><div><dt>Việc giao</dt><dd>${k.giao}</dd></div><div><dt>Giờ hoàn thành</dt><dd>${so1(k.ht)}</dd></div><div><dt>Thời gian tổng</dt><dd>${so1(k.tong)}</dd></div>${cp ? `<div><dt>Chi phí (đồng)</dt><dd>${dong(tienCong(k.tong, cp))}</dd></div>` : ''}</dl></div>
-        <div class="thanh">${
-          k.tong
-            ? loaiCo
-                .map(i => [i, theoLoai(a, i)])
-                .filter(x => x[1])
-                .map(([i, v]) => `<i style="flex:${v};--c:${mauLoai(i)}"></i>`)
-                .join('')
-            : ''
-        }</div>${chuGiai(loaiCo.filter(i => i < 3 || theoLoai(a, 3)).map(i => [tenLoai(i), mauLoai(i), so1(theoLoai(a, i)) + 'h']))}${khoiGio(gioTo(ten))}</div>`;
+                : ['#56657d', 'Chưa giao việc', 'gio'],
+            loai = loaiCo.filter(i => i < 3 || theoLoai(a, 3)).map(i => [i, theoLoai(a, i)]);
+          return `<article class="box tto" style="--c:${tt[0]}"><div class="dau"><h4>${esc(ten)}</h4><div><span class="phu">${n.tong} người${n.vang ? `, ${n.vang} vắng` : ''}</span><span class="pil">${ic(tt[2])}${tt[1]}</span></div></div>
+        <div class="giua"><div class="vong" style="--p:${p}%"><b>${p}%</b></div><div class="viec"><p><b>${k.xong}</b> / ${k.giao} việc xong</p><p title="Nhân sự đã được giao việc, không kể người vắng"><b>${n.giao}</b> / ${n.tong - n.vang} người đã giao</p></div></div>
+        <dl class="so3"><div><dt title="Giờ của việc được giao đã hoàn thành">Giờ xong</dt><dd>${so1(k.ht)}</dd></div><div><dt title="Thêm việc đang làm và việc tự ghi">Thời gian tổng</dt><dd>${so1(k.tong)}</dd></div>${cp ? `<div><dt title="Đơn vị: đồng">Chi phí</dt><dd>${dong(tienCong(k.tong, cp))}</dd></div>` : ''}</dl>
+        <div class="gloai"><div class="thanh">${loai
+          .filter(x => x[1])
+          .map(([i, v]) => `<i style="flex:${v};--c:${mauLoai(i)}"></i>`)
+          .join('')}</div><dl>${loai.map(([i, v]) => `<div><dt><s style="--c:${mauLoai(i)}"></s>${tenLoai(i)}</dt><dd>${so1(v)}h</dd></div>`).join('')}</dl></div>${khoiGio(gioTo(ten))}</article>`;
         })
         .join('')}</div>`;
     // Biểu đồ: theo ngày, dài hơn 62 ngày thì gộp theo tháng
@@ -2899,6 +2915,10 @@ async function dash(giu) {
           `<tr class="tong"><th class="c1" scope="row">Tổng cộng</th>${oKPI(dongKPI('', ds, ns, gioTat))}</tr>`
         );
       };
+    doThe.disconnect();
+    const cacO = $('#cacto .cthe');
+    xepThe(cacO);
+    doThe.observe(cacO); // đổi cỡ cửa sổ hoặc Ẩn Menu thì xếp lại
     veKPI();
     const nutKPI = $('#ankpi'),
       veAnKPI = () => {
