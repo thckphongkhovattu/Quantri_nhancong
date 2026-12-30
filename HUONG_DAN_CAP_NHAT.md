@@ -132,6 +132,19 @@ Bản này gồm cả đợt 26. Không đổi cột Sheet, không cần chạy 
 2. **GitHub ngay sau đó:** kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần. Giữa hai bước, trang cũ gõ tiêu chí ngoài danh mục sẽ bị báo lỗi.
 3. Chờ Cloudflare báo xong, tải lại web bằng Ctrl+F5, tải file mẫu giao việc mới. File mẫu cũ vẫn import được, nhưng cột TIEU_CHI phải theo danh mục.
 
+## Đợt 28: giờ và chi phí ở Giao việc, cột DINH_MUC_PHUT, Manager và Sub-leader
+Bản này gồm cả đợt 26, 27 (cần đang chạy đợt 25 trở lên). Có thêm cột và đổi tên vai trò, nên **phải chạy `nangCap`**. Làm đúng thứ tự:
+1. Tạo một bản sao Google Sheets.
+2. **Apps Script:** dán lại `Code.gs`, `Css`, `Java`, bấm Ctrl+S.
+3. **Triển khai phiên bản mới** như mục B. Làm trước `nangCap`, vì bản mới đọc được cả `Quản lý` và `Manager`, còn bản cũ không hiểu `Manager`.
+4. Chọn hàm `nangCap`, bấm **Chạy**. Hàm đổi `Quản lý` thành `Manager` ở cột VAI_TRO, thêm Manager, Sub-leader vào danh sách thả xuống nếu có, và thêm cột L **DINH_MUC_PHUT** ở DINH_MUC. Nếu báo "Chưa có gì bị đổi" thì sửa cột được nêu rồi chạy lại. Chạy lại không sao.
+5. **GitHub ngay sau đó:** kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần. Trong lúc chờ, không sửa vai trò ở Thiết lập phân quyền trên web cũ.
+6. Chờ Cloudflare báo xong, tải lại web bằng Ctrl+F5.
+7. Nhập số phút ở cột L của DINH_MUC: phút của cả dòng, đã gồm hết SO_LUONG. App tự cộng các dòng cùng LSX. Dòng để trống thì tạm đổi từ TONG_DINH_MUC.
+8. Ở Thiết lập phân quyền, chọn Sub-leader (nhóm trưởng) cho người cần, và kiểm tra người đó đã có nhóm.
+
+Quay lại bản cũ: trong NHAN_SU đổi `Manager` về `Quản lý`, `Sub-leader` về `Leader`, rồi dán lại ba file cũ và triển khai lại. Cột L để nguyên, bản cũ không đọc tới; riêng import định mức của bản cũ có thể cần bỏ cột L nếu báo lỗi tiêu đề.
+
 ## A. Đưa lên GitHub
 1. Mở file trong repo, bấm biểu tượng bút chì. Hoặc dùng **Add file → Upload files** như trên.
 2. **Ctrl+A** rồi dán nội dung mới, bấm **Commit changes** vào `main`.

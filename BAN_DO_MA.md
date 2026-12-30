@@ -5,14 +5,15 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 - **Mục đích:** Leader giao việc cho người trong nhóm, nhân viên bấm giờ bắt đầu và kết thúc; ghi nhận mỗi nhân viên làm công việc gì, trên lệnh sản xuất (LSX) nào, vào ngày nào; tổng hợp theo ngày, công việc và người.
 - **Đơn vị dùng:** Phòng cung ứng vật tư, THACO (theo màn hình đăng nhập).
 - **Đơn vị dữ liệu:** một dòng GIAO_VIEC = một việc giao cho một người trong một ngày, gồm cả kết quả. Việc tự ghi ngoài việc được giao cũng là một dòng GIAO_VIEC, cột NGUON ghi `Tự ghi`: một người + một công việc (Theo LSX ghi "Sản xuất") + một LSX (Theo công việc để trống) + một ngày. Giao diện gọi là "lượt giao việc".
-- **Người nhập:** Leader, Quản lý, Admin giao việc kèm tiêu chí hoàn thành; nhân viên chỉ ghi giờ, tiến độ, ghi chú và báo hủy việc được giao cho mình. Theo LSX và Theo công việc (ghi việc ngoài việc được giao) là hai quyền riêng `theolsx`, `theoviec`, bật cho từng tài khoản ở Thiết lập phân quyền. Kế hoạch (`kehoach`) và Thiết lập nhân sự (`nhansu`) cũng là quyền cấp thêm.
+- **Người nhập:** Leader, Manager, Admin giao việc kèm tiêu chí hoàn thành; nhân viên chỉ ghi giờ, tiến độ, ghi chú và báo hủy việc được giao cho mình. Theo LSX và Theo công việc (ghi việc ngoài việc được giao) là hai quyền riêng `theolsx`, `theoviec`, bật cho từng tài khoản ở Thiết lập phân quyền. Kế hoạch (`kehoach`) và Thiết lập nhân sự (`nhansu`) cũng là quyền cấp thêm.
 
 | Vai trò | Được làm |
 |---|---|
 | User | Có sẵn: Việc của tôi, Thống kê. Cấp thêm: Dashboard, Theo LSX, Theo công việc, Kế hoạch. Xem được việc và dữ liệu của cả nhóm mình, chỉ sửa việc của mình. Chưa có nhóm thì chỉ thấy mình |
-| Leader | Như User, có sẵn thêm: Dashboard; giao, sửa, xóa việc, bấm giờ giúp, duyệt hủy, báo vắng cho người cùng nhóm (cần đã gán nhóm); import (giao việc, bắt đầu việc, kết thúc việc) cần thêm quyền `import`; thêm nhân sự vào nhóm mình cần quyền `nhansu`; Kế hoạch cần quyền `kehoach`. Không sửa, xóa việc giao đã hoàn thành; việc tự ghi thì được |
+| Leader | Tổ trưởng. Như User, có sẵn thêm: Dashboard; giao, sửa, xóa việc, bấm giờ giúp, duyệt hủy, báo vắng cho người cùng nhóm (cần đã gán nhóm); import (giao việc, bắt đầu việc, kết thúc việc) cần thêm quyền `import`; thêm nhân sự vào nhóm mình cần quyền `nhansu`; Kế hoạch cần quyền `kehoach`. Không sửa, xóa việc giao đã hoàn thành; việc tự ghi thì được |
+| Sub-leader | Nhóm trưởng. Quyền đúng như Leader (tổ trưởng), trong phạm vi nhóm của mình; cũng cần đã gán nhóm. Trong mã, `u.leader` và `laTruong` gồm cả hai vai trò. Chỗ nào trong tài liệu này ghi quyền của Leader thì Sub-leader cũng vậy |
 | User có `xemtatca` | Xem dữ liệu mọi người trong các menu được cấp |
-| Quản lý | Toàn quyền như Admin, trừ: không đổi tài khoản Admin, không cấp vai trò Admin. Phải có mật khẩu do Admin cấp, không đăng nhập lần đầu bằng MSNV |
+| Manager | Tên cũ là Quản lý (đổi ở đợt 28; Sheet còn ghi `Quản lý` thì mã vẫn đọc là Manager). Toàn quyền như Admin, trừ: không đổi tài khoản Admin, không cấp vai trò Admin. Phải có mật khẩu do Admin cấp, không đăng nhập lần đầu bằng MSNV |
 | Admin | Mọi menu, xem mọi người, quản lý tài khoản. Không tự sửa tài khoản mình ở Thiết lập phân quyền |
 
 ## 2. Luồng chạy
@@ -55,8 +56,8 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 |---|---|
 | Hằng, tiện ích | `LOAI_`, `TT_`, `COT_GV_`, `con_` (dòng chưa xóa), `conLam_` (chưa xóa, chưa hủy), `NGHI_TRUA_` (giờ nghỉ trưa, sửa ở đây), `TZ`, `ADMIN`, `sh`, `rows`, `fmt`, `uid`, `safe`, `chu_` (chữ sạch, cắt độ dài), `hoa_` (bỏ khoảng trắng, viết hoa), `homNay_`, `kiemNgay_` (kiểm tra khoảng ngày), `ke_` (liệt kê tối đa 20 mục cho LOG), `ymd_`, `hash_`, `log`, `ma` (chuẩn hóa MSNV) |
 | Cổng vào | `doGet`, `nhung_` (chèn Css, Java), `doPost` (chỉ cho `login`, `api`) |
-| Chạy tay, chỉ chủ file | `setup`, `capLaiMatKhauAdmin`, `nangCap` (đổi tiêu đề TO cũ thành NHOM, thêm cột TO ở NHAN_SU và GIAO_VIEC, sheet GIAO_VIEC hoặc cột còn thiếu, chép DATA sang GIAO_VIEC bằng `chepDATA_`, tiêu đề LOG, vai trò trong danh sách thả xuống; cố định dòng và cột; chạy lại không sao), kiểm tra bằng `laChuFile_` |
-| Tài khoản, phiên | `taiKhoan`, `dsTK_`, `bangTK_` (mọi tài khoản), `find_`, `pub`, `phien`, `login(msnv, pass, tb)`, `doiMK_` |
+| Chạy tay, chỉ chủ file | `setup`, `capLaiMatKhauAdmin`, `nangCap` (đổi tiêu đề TO cũ thành NHOM, thêm cột TO ở NHAN_SU và GIAO_VIEC, sheet GIAO_VIEC hoặc cột còn thiếu, chép DATA sang GIAO_VIEC bằng `chepDATA_`, tiêu đề LOG, cột còn thiếu ở cuối DINH_MUC, đổi vai trò Quản lý thành Manager, vai trò trong danh sách thả xuống; cố định dòng và cột; chạy lại không sao), kiểm tra bằng `laChuFile_` |
+| Tài khoản, phiên | `VAI_TRO_`, `docVT_` (đọc vai trò từ Sheet; mọi chỗ xét vai trò dùng `u.vt`, `u.full`, `u.leader`), `taiKhoan`, `dsTK_`, `bangTK_` (mọi tài khoản), `find_`, `pub`, `phien`, `login(msnv, pass, tb)`, `doiMK_` |
 | Phân quyền | `dsTaiKhoan_`, `timTK_`, `capMK_`, `suaTK_` |
 | Sửa tay trên Sheet | `onEdit` (Google tự gọi), `onOpen` (menu Giao việc), `dongBoLai` (tính lại cả sheet), `dongBo_` (bổ sung ID, tên, nhóm, số phút, trạng thái cho các dòng), `chuan_` (đưa dòng vừa đọc về đúng dạng, chỉ trong bộ nhớ), `tienDo_`, `tron_`, `khop_`, `donDaXoa` (menu Dọn các dòng Đã xóa: xóa hẳn dòng cũ còn trạng thái đó, có hỏi lại), `ban_`, `tangBan_` (số bản dữ liệu, để trang đang mở biết mà tải lại) |
 | Nhân sự | `coNhanSu_`, `cacTo_`, `nhanSu_`, `themNV_`, `dongTrong_`, `tenMoi_` (tên hiển thị theo NHAN_SU) |
@@ -94,24 +95,24 @@ Gửi file này (kèm file cần sửa) ở đầu mỗi lần nhờ cập nhậ
 | xoavang | id | quyền giao việc, đúng nhóm | xoa, ban |
 | form | ngay, moi (true: đọc lại sheet) | theolsx hoặc theoviec | viec, lsx, xong {lsx, viec}: tên các mục mình đã kết thúc trong ngày |
 | luu | ngay, kieu (`lsx`/`viec`), dong [{ten, bd, kt, loai}] | theolsx hoặc theoviec theo kieu | luu, trung, giao (tên việc đã được giao, không ghi), khac (tên dòng đã có nhưng khác giờ), chong [[số dòng, nội dung]], thieu |
-| data | view, tu, den | quyền ghi ở `view` | giao (GIAO_VIEC, `tg`: việc tự ghi), nv (`ql`: Admin, Quản lý hoặc Leader; dsgiao cũng có), tong; cp: chi phí một ngày công, chỉ trả cho Admin, Quản lý (0 là chưa nhập); với `dashboard` thêm gia (đơn giá giờ), lsx [{k, ten, dm, sp, co, phut, phutNV}]: định mức, giờ cả LSX, giờ của riêng User, cũng chỉ Admin, Quản lý |
+| data | view, tu, den | quyền ghi ở `view` | giao (GIAO_VIEC, `tg`: việc tự ghi), nv (`ql`: Admin, Manager hoặc Leader; dsgiao cũng có), tong; cp: chi phí một ngày công, chỉ trả cho Admin, Manager (0 là chưa nhập); với `dashboard` thêm gia (đơn giá giờ), lsx [{k, ten, dm, sp, co, phut, phutNV}]: định mức, giờ cả LSX, giờ của riêng User, cũng chỉ Admin, Manager |
 | nhom | | quyền import | msnv, ten của người được phép import |
 | nhap | kieu, dong [[số dòng, ngày, MSNV, giá trị, bắt đầu, kết thúc, loại giờ]], thu (true: chỉ kiểm tra) | quyền import và quyền của mục | luu hoặc moi, trung, khac (số dòng), chong, loi [[số dòng, lý do]] |
-| users | | Admin, Quản lý | danh sách tài khoản |
+| users | | Admin, Manager | danh sách tài khoản |
 | ban | | có phiên | số bản dữ liệu; không đọc sheet nào |
 | ketthuc | dong [[số dòng, ID, ngày, MSNV, LSX, công việc, loại giờ, dự kiến bắt đầu, bắt đầu, kết thúc, tiến độ, ghi chú, báo hủy, nguyên nhân hủy]], thu | giao việc và import | luu hoặc moi, huy (số việc báo hủy), duoi (số việc dưới 100%), trung, loi, list |
 | batdau | dong [[số dòng, ID, ngày, MSNV, LSX, công việc, loại giờ, dự kiến bắt đầu, bắt đầu]], thu | giao việc và import | luu hoặc moi, trung (đã có giờ bắt đầu), loi, list |
 | nhansu | | `nhansu` | cacTo, nv [{msnv, ten, to, vaiTro, active, coMK}] |
-| themnv | msnv, ten, to (chỉ Admin, Quản lý) | `nhansu` | msnv, ten, to, chuyen (true: người đã có, vừa đưa vào nhóm) |
+| themnv | msnv, ten, to (chỉ Admin, Manager) | `nhansu` | msnv, ten, to, chuyen (true: người đã có, vừa đưa vào nhóm) |
 | kehoach | tu, den (tối đa 92 ngày) | `kehoach` | lsx [{dong, d, lsx, moTa, to, loai, giao}], viec, cacTo |
 | kehoachthem | lsx [{so, ngay, lsx, moTa, to, loai}], viec [{so}] (từ file mẫu cũ, luôn báo lỗi), thu, tep | `kehoach` | lsx (số dòng thêm), viec (luôn 0), trung, loi |
 | kehoachsua | kieu (`lsx`; `viec` bị từ chối), dong, cu (nội dung đang thấy), moi hoặc xoa, chac | `kehoach` | xong, doi; hoặc dung (số việc đang dùng mã, chờ xác nhận) |
-| candoi | thang (`2026-12`), moi | giao việc hoặc `kehoach` | list [{lsx, moTa, to, sp, sl, dm, phut (đã giao), lam (thực hiện), tt (0 chưa giao, 1 chưa đủ, 2 đủ, 3 vượt), giao theo nhóm, ghi: nhóm chỉ có việc tự ghi}], giờ tính bằng phút trên mọi nhóm; chung (số tổng cả app, mọi người nhận như nhau); cacTo; tien, gia chỉ trả cho Admin, Quản lý |
+| candoi | thang (`2026-12`), moi | giao việc hoặc `kehoach` | list [{lsx, moTa, to, sp, sl, dm, phut (đã giao), lam (thực hiện), tt (0 chưa giao, 1 chưa đủ, 2 đủ, 3 vượt), giao theo nhóm, ghi: nhóm chỉ có việc tự ghi}], giờ tính bằng phút trên mọi nhóm; chung (số tổng cả app, mọi người nhận như nhau); cacTo; tien, gia chỉ trả cho Admin, Manager |
 | candoict | thang, lsx | như candoi, LSX phải là LSX được thấy | list các việc của LSX trong tháng (toàn quyền: mọi nhóm, còn lại: nhóm mình), thêm toNay, pd (phút dự kiến), pl (phút làm thật) |
 | dmuc | thang, lsx [mã] | đã đăng nhập | dm {mã: [định mức, giao, thực hiện, tt]}, phút, không có tiền; nhớ tạm 2 phút |
-| dinhmuc | dong [[số dòng, các cột COT_DM_]], thu | Admin, Quản lý | số dòng thêm, trung, loi |
-| capMK | msnv | Admin, Quản lý | temp |
-| sua | msnv, vaiTro, to, active, quyen[] | Admin, Quản lý | |
+| dinhmuc | dong [[số dòng, các cột COT_DM_]], thu | Admin, Manager | số dòng thêm, trung, loi |
+| capMK | msnv | Admin, Manager | temp |
+| sua | msnv, vaiTro, to, active, quyen[] | Admin, Manager | |
 
 Các action `cuatoi`, `dsgiao`, `giao`, `suagiao`, `xoagiao`, `duyethuy`, `form`, `data`, `kehoach` trả kèm `lan`: {LSX: [khóa từng lần giao, cũ trước]}. Mỗi việc có `lg` là khóa lần giao của nó.
 
@@ -161,7 +162,7 @@ Tên hàm dưới đây nằm trong Java.html, chia khối theo màn hình, mỗ
 | Thiết lập phân quyền | `phanquyen` |
 
 ## 7. Sheet (theo thứ tự cột, dòng 1 là tiêu đề)
-- NHAN_SU: STT, MSNV, HO_TEN, PASS, THOIGIAN_TAO, VAI_TRO (`Admin`/`Quản lý`/`Leader`/`User`), TRANG_THAI (`Đang dùng`/`Khóa`), QUYEN, DOI_MK (1 = phải đổi mật khẩu), NHOM (cột J, quyết định mọi quyền; tên nhóm, so không tính khoảng trắng và hoa thường: `H.VŨ` và `H. Vũ` là một). QUYEN chỉ để cấp thêm: `dashboard`, `xemtatca`, `import`, `theolsx`, `theoviec`, `nhansu`, `kehoach`; vẫn ghi `giaoviec,tongquan` để quay lại bản cũ được
+- NHAN_SU: STT, MSNV, HO_TEN, PASS, THOIGIAN_TAO, VAI_TRO (`Admin`/`Manager`/`Leader`/`Sub-leader`/`User`), TRANG_THAI (`Đang dùng`/`Khóa`), QUYEN, DOI_MK (1 = phải đổi mật khẩu), NHOM (cột J, quyết định mọi quyền; tên nhóm, so không tính khoảng trắng và hoa thường: `H.VŨ` và `H. Vũ` là một). QUYEN chỉ để cấp thêm: `dashboard`, `xemtatca`, `import`, `theolsx`, `theoviec`, `nhansu`, `kehoach`; vẫn ghi `giaoviec,tongquan` để quay lại bản cũ được
 - NHAN_SU cột K là TO: tổ sản xuất gồm nhiều nhóm, **chỉ dùng cho báo cáo, Dashboard, KPI, không xét quyền**. Trống thì hiện "Chưa gán tổ".
 - CONG_VIEC: A số thứ tự, B công việc, C tiêu chí. App chỉ đọc sheet này
 - KE_HOACH: A số thứ tự, B ngày, C LSX, D mô tả, E nhóm, F, G, H đánh dấu x cho Hành chính, Tăng ca, Làm ca (F đến H chỉ để gợi ý lúc giao; cột E quyết định nhóm nào thấy LSX, xem mục 8). Cột E là danh sách thả xuống lấy từ cột NHOM của NHAN_SU, nên app chỉ ghi tên nhóm có trong đó
@@ -171,7 +172,7 @@ Tên hàm dưới đây nằm trong Java.html, chia khối theo màn hình, mỗ
 - LOG: THOI_GIAN, MSNV, HANH_DONG
 - CAI_DAT (do `nangCap` tạo): MUC, GIA_TRI, GHI_CHU. Ô B2 là chi phí một người một ngày công 8 giờ, tính bằng đồng. Repo GitHub đang công khai nên không ghi số tiền vào mã, bản đồ mã hay hướng dẫn. Ai mở được file Google Sheets thì thấy ô này
   Dòng DON_GIA_GIO_DM (đợt 19): số đồng một giờ để đổi định mức ra giờ, trống thì lấy chi phí ngày công chia 8
-- DINH_MUC (do `nangCap` tạo): THANG, LSX, MA_SP, TEN_SP, KHACH_HANG, DVT, SO_LUONG, NHAN_SU_TNDH, DINH_MUC_SP, TONG_DINH_MUC, NHOM. Cột A đến J cùng vị trí với Data_Kế hoạch. J là tổng của cả dòng, trống thì lấy G × I. NHOM ghi được nhiều nhóm, cách nhau dấu phẩy; trống thì theo nhóm ở KE_HOACH. App không đọc, không sửa Data_Kế hoạch
+- DINH_MUC (do `nangCap` tạo): THANG, LSX, MA_SP, TEN_SP, KHACH_HANG, DVT, SO_LUONG, NHAN_SU_TNDH, DINH_MUC_SP, TONG_DINH_MUC, NHOM, DINH_MUC_PHUT (cột L: số phút thực hiện của cả dòng, đã gồm SO_LUONG, người dùng nhập; không nhân thêm SO_LUONG). Cột A đến J cùng vị trí với Data_Kế hoạch. J là tổng của cả dòng, trống thì lấy G × I. NHOM ghi được nhiều nhóm, cách nhau dấu phẩy; trống thì theo nhóm ở KE_HOACH. App không đọc, không sửa Data_Kế hoạch
 - VANG_MAT (do `nangCap` tạo): ID, TU_NGAY, DEN_NGAY, MSNV, HO_TEN, NHOM, LY_DO, NGUOI_BAO, LUC_BAO. Mỗi dòng là một đợt vắng cả ngày của một người, tính cả hai đầu. DEN_NGAY trống là vắng một ngày
 - GHC (không bắt buộc): `setup` đọc cột E (MSNV), F (họ tên)
 
@@ -188,7 +189,7 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 - Việc đã bắt đầu không đổi được ngày, người, nội dung. Leader không sửa, xóa việc đã hoàn thành.
 - Nhân viên ghi giờ trong ngày; việc qua đêm ghi được sang hôm sau; quá hạn đó thì Leader nhập giúp. Giờ chưa tới không nhận, cho lệch 5 phút.
 - Nút bắt đầu, kết thúc lấy giờ máy chủ, không theo đồng hồ điện thoại.
-- Leader, Quản lý bấm bắt đầu, kết thúc giúp người trong nhóm ở Giao việc, từng việc hoặc nhiều việc; giờ máy chủ, cùng quy tắc ngày, LOG ghi người bấm. Ngày đã qua thì dùng Sửa.
+- Leader, Manager bấm bắt đầu, kết thúc giúp người trong nhóm ở Giao việc, từng việc hoặc nhiều việc; giờ máy chủ, cùng quy tắc ngày, LOG ghi người bấm. Ngày đã qua thì dùng Sửa.
 - Tiến độ: chỉ báo được sau khi bắt đầu và được giữ khi kết thúc. Kết thúc lúc dưới 100% thì bắt buộc có ghi chú (GHI_CHU_NV) và bấm xác nhận; áp dụng cho nhân viên, bấm giúp, Sửa, nhập giờ và import. Chọn 100% không tự kết thúc việc.
 - Việc kết thúc dưới 100% vẫn là trạng thái Hoàn thành và vẫn tính vào Giờ hoàn thành, hiện là "Kết thúc 70%", được đếm riêng ở Dashboard. Việc đã xong từ trước mà ô TIEN_DO trống tính là 100%.
 - Import kết thúc: tìm việc theo ID, không có ID thì theo ngày, MSNV, nội dung, loại giờ. Việc đã kết thúc thì bỏ qua, giữ kết quả cũ.
@@ -203,7 +204,7 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 - Ghi chú và báo hủy làm được ở mọi ngày; giờ và tiến độ theo quy tắc ngày ở trên. Hàng loạt tối đa 500 việc mỗi lần, việc không hợp lệ được báo lý do, các việc khác vẫn lưu.
 - Lần giao của LSX: các dòng cùng LSX, cùng ngày làm, giao trong một lượt bấm Giao việc hoặc một file import là một lần, dù cho nhiều người. Đếm trên cả sheet, mọi ngày, mọi nhóm; không tính việc đã hủy, đã xóa, tự ghi. Hủy hoặc xóa hết một lần thì các lần sau được đánh số lại. Công việc không gắn LSX không đánh số. Không có cột riêng, tính từ LUC_GIAO nên không sửa tay cột này.
 - Việc đã kết thúc (kể cả dưới 100%) tự ẩn ở Việc của tôi, Nhóm của tôi, Giao việc; ở Theo LSX, Theo công việc thì ẩn mục chính người đó đã kết thúc trong ngày. Bấm "Hiện … đã kết thúc" để xem, sửa. Chỉ ẩn trên màn hình: các chỉ số, báo cáo, Excel vẫn tính đủ.
-- Chi phí nhân công (người dùng yêu cầu 28/12/2026): Thời gian tổng chia 8 giờ, nhân chi phí một ngày công. Gồm việc đã xong, đang làm và tự ghi; việc trùng giờ không tính hai lần; việc đã hủy không tính. Tăng ca, Làm ca tính cùng đơn giá, chưa có hệ số (giả định). Đổi đơn giá thì số của các ngày cũ cũng tính lại. Chỉ Admin, Quản lý thấy, ở Dashboard, bảng Thống kê và file Excel; máy chủ không gửi số này cho vai trò khác, kể cả người có `xemtatca`.
+- Chi phí nhân công (người dùng yêu cầu 28/12/2026): Thời gian tổng chia 8 giờ, nhân chi phí một ngày công. Gồm việc đã xong, đang làm và tự ghi; việc trùng giờ không tính hai lần; việc đã hủy không tính. Tăng ca, Làm ca tính cùng đơn giá, chưa có hệ số (giả định). Đổi đơn giá thì số của các ngày cũ cũng tính lại. Chỉ Admin, Manager thấy, ở Dashboard, bảng Thống kê và file Excel; máy chủ không gửi số này cho vai trò khác, kể cả người có `xemtatca`.
 - Nội dung công việc (đợt 27, người dùng yêu cầu 30/12/2026, thay ô gõ tự do của đợt 17): ô Tiêu chí hoàn thành chỉ chọn trong cột B của CONG_VIEC, được chọn nhiều. Chọn "Khác (ghi rõ nội dung)" thì phải ghi chữ. Công việc có tiêu chí ghi sẵn ở cột C (như 5S) thì nội dung đó cũng được nhận, chỉ cho chính công việc đó. Không bắt buộc chọn, trừ khi việc được giao là Khác.
 - Lưu ở GIAO_VIEC cột TIEU_CHI, cách nhau `; `, mục Khác nằm cuối dạng `Khác: nội dung`. Sau `Khác:` là chữ tự do đến hết. Tên công việc mới không được chứa dấu `;`. Mục Khác nhận ra theo tên bắt đầu bằng "Khác" rồi đến dấu ngoặc hoặc hết chữ.
 - Chữ gõ tự do từ trước đợt 27 được giữ nguyên, sửa giờ hay ghi chú vẫn lưu được. Gõ tay thẳng vào cột TIEU_CHI trên Google Sheets thì không bị kiểm tra.
@@ -222,21 +223,29 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 - Người dùng yêu cầu 29/12/2026: so thêm tổng thời gian thực hiện với định mức; làm nổi LSX đã giao đủ, còn lại, vượt định mức; con số tính trên cả app, không riêng nhóm, ai cũng thấy được.
 - Cách làm (Claude hiểu, chưa được xác nhận): tình trạng vẫn xét theo giờ đã giao; Thực hiện là giờ của việc đã xong, đang làm và tự ghi trong tháng, mọi nhóm, hiện cạnh bên, vượt thì đỏ. Tình trạng do máy chủ tính trên mọi nhóm nên Leader và Admin thấy như nhau. Bốn thẻ tổng là của cả app; danh sách LSX vẫn theo quyền nhóm của đợt 9.
 - Nhãn cạnh mã LSX (Giao việc, hộp Giao việc, Việc của tôi, Theo LSX, Kế hoạch): Đủ định mức, Còn x giờ, Vượt x giờ, Đủ giờ thiếu nhóm. LSX chưa có định mức không có nhãn. User cũng thấy số giờ này, không thấy tiền.
-- Admin, Quản lý thấy mọi nhóm và số tiền; Leader chỉ thấy LSX, phần giao của nhóm mình và số giờ, không thấy tiền.
+- Admin, Manager thấy mọi nhóm và số tiền; Leader chỉ thấy LSX, phần giao của nhóm mình và số giờ, không thấy tiền.
+### Giờ, chi phí, chênh lệch ở Giao việc (người dùng duyệt mẫu 30/12/2026)
+- Hai hàng dưới 6 ô chỉ số: Giờ giao, Giờ thực hiện, chi phí của hai loại giờ, Chênh lệch; và 5 số tương tự chỉ tính việc có LSX. Theo khoảng ngày và bộ lọc đang xem. Chênh lệch = thực hiện trừ giao.
+- Giờ giao: giờ dự kiến trừ giờ nghỉ, chia đều phần trùng, bỏ việc hủy, việc tự ghi, việc chưa làm của người vắng. Giờ thực hiện: việc đã xong, đang làm, tự ghi. Chi phí = giờ × `donGiaGio_()`.
+- `gia` của `dsgiao` chỉ trả cho Admin, Manager. Leader, Sub-leader thấy 6 ô giờ, không có tiền.
+- Định mức giờ của một LSX = tổng DINH_MUC_PHUT các dòng của LSX trong tháng (như SUMIF); dòng để trống phút thì đổi TONG_DINH_MUC ra phút theo đơn giá giờ. Tính ở `khThang_` (`pdm`, `tienD`) và `tinhLSX_`, nên mọi nhãn định mức theo giờ trên app đổi theo.
+- Bảng Chênh lệch giờ so định mức LSX: định mức, đã giao, thực hiện của cả tháng, mọi nhóm; cảnh báo vượt khi trên 100%, thiếu khi dưới 93% (`HIEU_SUAT_`). Hàm `hangGio`, `lechGio`, `bangLech`, `chiaPhutDK` trong Java.html.
+- Chi phí định mức bằng tiền ở Dashboard vẫn lấy từ TONG_DINH_MUC, không lấy từ phút.
+
 ### Báo vắng (người dùng yêu cầu 29/12/2026)
 - Người dùng yêu cầu: báo vắng một hoặc nhiều ngày; người vắng bị chặn giao việc, không xuất hiện trong danh sách giao việc, không tính vào định mức và tổng giờ còn lại.
 - Ngày vắng: không có trong ô chọn người của hộp Giao việc, Sửa việc và file mẫu; máy chủ chặn giao tay, import, chuyển việc sang người đó. Không tính vào tổng giờ, giờ đã giao, còn lại, hiệu suất; Dashboard đếm riêng "Nhân sự vắng" (vắng mọi ngày đang xem, không kể Chủ nhật).
 - Các dòng dưới do Claude chọn, chưa được xác nhận:
-- Leader báo cho nhóm mình, Admin, Quản lý báo cho mọi nhóm; nhân viên không tự báo. Chỉ có vắng cả ngày. Mỗi ngày cách hôm nay tối đa một năm. Trùng đợt đã có thì bỏ qua.
+- Leader báo cho nhóm mình, Admin, Manager báo cho mọi nhóm; nhân viên không tự báo. Chỉ có vắng cả ngày. Mỗi ngày cách hôm nay tối đa một năm. Trùng đợt đã có thì bỏ qua.
 - Người còn việc chưa bắt đầu trong các ngày đó: app hỏi lại, mặc định đánh dấu hủy (thành Đã hủy, lý do "Nhân viên vắng"). Bỏ đánh dấu thì việc vẫn còn để Sửa sang người khác, nhưng không tính vào giờ đã giao của LSX. Việc đang làm, đã xong giữ nguyên và vẫn tính.
 - Xóa đợt vắng thì giao lại được ngay, việc đã hủy không tự khôi phục. Tự ghi việc và bấm giờ không bị chặn.
 - Lý do chỉ hiện ở thẻ Báo vắng. Nhân viên thấy lời nhắc ngày vắng của mình và ai trong nhóm vắng, không thấy lý do.
 ### Chi phí định mức và chi phí theo LSX (người dùng duyệt mẫu 29/12/2026)
-- Chỉ Admin, Quản lý thấy; đơn giá là dòng DON_GIA_GIO_DM của CAI_DAT, trống thì lấy chi phí ngày công chia 8. Thẻ Chi phí nhân công của đợt 18 giữ cách tính theo ngày công.
+- Chỉ Admin, Manager thấy; đơn giá là dòng DON_GIA_GIO_DM của CAI_DAT, trống thì lấy chi phí ngày công chia 8. Thẻ Chi phí nhân công của đợt 18 giữ cách tính theo ngày công.
 - Theo bộ lọc: chi phí định mức = tổng giờ nhân sự × đơn giá; đã giao = giờ đã giao × đơn giá; đã hoàn thành = giờ của việc giao đã kết thúc × đơn giá.
 - LSX hiện khi có việc giao (không hủy) trong bộ lọc. Định mức = tổng TONG_DINH_MUC của LSX trong các tháng đang xem. Thực tế = giờ của việc đã kết thúc × đơn giá, tính cả LSX: mọi ngày của các tháng đó, mọi nhóm, mọi loại giờ, gồm cả việc tự ghi.
 - Chênh lệch = thực tế trừ định mức: + đỏ là vượt, − xanh là dưới. LSX chưa có định mức vẫn hiện nhưng không cộng vào ba thẻ tiền; LSX mới có định mức một phần thì có nhãn "2/3 dòng".
-### Loại trừ Quản lý, Admin, Leader; số nhân sự (người dùng yêu cầu 29/12/2026)
+### Loại trừ Manager, Admin, Leader, Sub-leader; số nhân sự (người dùng yêu cầu 29/12/2026)
 - Nút ở thẻ Chi phí nhân công (người không thấy chi phí: cạnh ba ô nhân sự) và ở Giao việc, thẻ Giờ còn lại. Hai nơi dùng chung một trạng thái, nhớ trên từng máy (`localStorage.boql`), mặc định tắt.
 - Bật: bỏ người có vai trò khác User và mọi việc của họ khỏi mọi số trên Dashboard (ô chỉ số, nhân sự, chi phí, LSX, giờ còn lại, thẻ nhóm, biểu đồ, thống kê, Excel), thẻ Giờ còn lại và dải Giờ chưa giao. Nhóm chỉ có người bị loại thì ẩn thẻ. Thống kê và danh sách việc không đổi. Xét theo vai trò hiện tại.
 - Chi phí thực tế của LSX khi bật chỉ gồm giờ của User (`phutNV`), nên thấp hơn chi phí thật nếu Leader có làm. LSX chỉ quản lý làm thì không hiện.
@@ -249,14 +258,14 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 - Xóa hẳn dòng, hoặc ghi bằng công cụ khác thì Google không báo cho app: chọn menu Giao việc, Đồng bộ lại dữ liệu (chủ file), hoặc bấm Làm mới.
 - Đổi mã LSX, tên công việc, tiêu chí trên sheet không đổi các việc đã giao. Đổi mã LSX ở menu Kế hoạch thì đổi theo sau khi xác nhận.
 ### Kế hoạch, nhân sự
-- Kế hoạch của nhóm nào chỉ nhóm đó thấy (cột NHOM của KE_HOACH so với nhóm của tài khoản), ở Theo LSX, Kế hoạch, Giao việc và file mẫu; máy chủ cũng chặn giao, tự ghi, import, sửa, xóa LSX của nhóm khác. Admin, Quản lý thấy tất cả; quyền `xemtatca` chỉ áp dụng cho báo cáo. Dòng trống cột NHOM là chưa phân nhóm, nhóm nào cũng thấy. Người dùng yêu cầu ngày 25/12/2026.
+- Kế hoạch của nhóm nào chỉ nhóm đó thấy (cột NHOM của KE_HOACH so với nhóm của tài khoản), ở Theo LSX, Kế hoạch, Giao việc và file mẫu; máy chủ cũng chặn giao, tự ghi, import, sửa, xóa LSX của nhóm khác. Admin, Manager thấy tất cả; quyền `xemtatca` chỉ áp dụng cho báo cáo. Dòng trống cột NHOM là chưa phân nhóm, nhóm nào cũng thấy. Người dùng yêu cầu ngày 25/12/2026.
 - Người có quyền `kehoach` vẫn thêm, import được LSX cho nhóm khác, nhưng không thấy các dòng đó sau khi thêm. Việc đã giao từ trước với LSX của nhóm khác giữ nguyên.
 - Danh mục công việc đã khóa trên app với mọi vai trò (người dùng yêu cầu 28/12/2026, thay cho nút Thêm công việc của đợt 14): thêm, sửa, xóa chỉ ở sheet CONG_VIEC. Kế hoạch, thẻ Công việc chỉ để xem. Danh mục dùng chung mọi nhóm.
 - Số lần giao và cột Việc đã giao đếm chung mọi nhóm có cùng mã LSX.
 - LSX trùng ngày, mã, nhóm (không tính dấu, hoa thường) thì bỏ qua khi thêm, import. LSX đang có việc được giao thì không đổi ngày được; đổi mã hoặc xóa phải xác nhận.
 - Xóa việc ở Giao việc là xóa hẳn dòng trong GIAO_VIEC (người dùng yêu cầu 25/12/2026); LOG ghi số việc và tối đa 20 việc đầu gồm ID, MSNV, nội dung. Việc Đã hủy vẫn giữ dòng. Số dòng thay đổi sau khi xóa nên khi ghi luôn tìm theo ID trong `khoa_`, không tin số dòng trang gửi lên.
 - Xóa ở Kế hoạch là xóa hẳn dòng trong sheet; LOG ghi nội dung đã xóa.
-- Leader chỉ thêm được User vào nhóm mình; người đã ở nhóm khác phải nhờ Admin, Quản lý chuyển.
+- Leader chỉ thêm được User vào nhóm mình; người đã ở nhóm khác phải nhờ Admin, Manager chuyển.
 ### Tự ghi và tài khoản
 - Bấm Làm mới là nhận vai trò, nhóm, quyền mới, không cần đăng nhập lại.
 - Không nhập cho ngày tương lai. Ngày quá khứ không giới hạn.
@@ -272,7 +281,7 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 - Sai mật khẩu 5 lần thì MSNV đó bị chặn 10 phút. Thiết bị từng đăng nhập đúng và có bật "Ghi nhớ tài khoản" được đếm riêng, nên không bị chặn do người khác nhập sai.
 - MSNV dạng số bỏ số 0 đầu: `01234567` và `1234567` là một tài khoản.
 - LOG ghi vai trò, trạng thái và quyền trước, sau mỗi lần sửa tài khoản.
-- Tài khoản chưa có mật khẩu (trừ Admin, Quản lý) đăng nhập lần đầu bằng chính MSNV và phải đổi ngay; mật khẩu mới không được trùng MSNV. Quên mật khẩu thì Admin cấp mật khẩu tạm. Ô PASS không phải mã băm (ví dụ số 1) tính là chưa có mật khẩu.
+- Tài khoản chưa có mật khẩu (trừ Admin, Manager) đăng nhập lần đầu bằng chính MSNV và phải đổi ngay; mật khẩu mới không được trùng MSNV. Quên mật khẩu thì Admin cấp mật khẩu tạm. Ô PASS không phải mã băm (ví dụ số 1) tính là chưa có mật khẩu.
 - Import: đọc trang tính đầu tiên của file .xlsx, tối đa 2.000 dòng, bỏ qua dòng trống cột LSX hoặc công việc. Xem trước rồi mới ghi; chỉ dòng hợp lệ được ghi. Mỗi lần import có một dòng LOG.
 - Giờ bắt đầu và kết thúc là bắt buộc. Kết thúc nhỏ hơn bắt đầu là làm qua đêm, tính vào ngày bắt đầu. Mỗi dòng tối đa 16 giờ để bắt lỗi gõ ngược. Quy tắc nằm ở `loiGio_` (Code.gs) và `loiGio` (Java.html), sửa thì sửa cả hai.
 - Dòng đã có thì bỏ qua, giữ giờ đã lưu. Người dùng chọn ngày 23/12/2026. Vì vậy một người chỉ có một khoảng giờ cho mỗi LSX hoặc công việc theo từng loại giờ trong ngày.
@@ -346,3 +355,4 @@ Ngày trong sheet phải là kiểu ngày hoặc chữ dạng `ngày/tháng/năm
 - 30/12/2026 (đợt 25): tách nhóm và tổ. NHAN_SU cột J là NHOM (quyền), cột K là TO (báo cáo); GIAO_VIEC thêm cột TO; KE_HOACH, GIAO_VIEC, DINH_MUC, VANG_MAT đổi tiêu đề TO thành NHOM. Dashboard có KPI, Theo tổ, Theo nhóm, lọc Tổ; Excel thêm trang Theo to. Phải chạy `nangCap`, triển khai ngay sau đó. Đổi Code.gs, Css, Java. Đổi nhãn theo người dùng: menu Tổng quan thành Thống kê (mã vẫn là `tongquan`), Nhân sự nhóm thành Thiết lập nhân sự (`nhansu`), Phân quyền thành Thiết lập phân quyền (`phanquyen`), Thu gọn menu thành Ẩn Menu, ô Thời gian tổng (giờ) thành Tổng giờ.
 - 30/12/2026 (đợt 26): thẻ tổ, nhóm trên Dashboard xếp một hàng (máy tính), thấp hơn, ba cỡ chữ 12, 14, 16. Thẻ ghi số người, người vắng, việc xong, người đã giao; bỏ số Chưa giao vì suy ra được. Không đổi cột Sheet, không cần `nangCap`. Đổi Css, Java.
 - 30/12/2026 (đợt 27): khóa nội dung công việc theo danh mục CONG_VIEC (chọn nhiều, mục Khác ghi rõ) ở Giao việc, Sửa, import; file mẫu giao việc thêm cột NOI_DUNG_KHAC, trang DANH_MUC thêm NHOM_LSX và TINH_TRANG. Không đổi cột Sheet, không cần `nangCap`. Đổi Code.gs, Css, Java.
+- 30/12/2026 (đợt 28): Giao việc thêm hai hàng giờ giao, giờ thực hiện, chi phí, chênh lệch và bảng chênh lệch giờ so định mức LSX. Sheet DINH_MUC thêm cột L DINH_MUC_PHUT. Vai trò Quản lý đổi tên thành Manager, thêm Sub-leader quyền như Leader. Phải chạy `nangCap`. Khóa nhớ tạm định mức đổi thành `dm_thang2_`. Đổi Code.gs, Css, Java.
