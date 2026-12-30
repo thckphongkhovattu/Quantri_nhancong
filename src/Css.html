@@ -682,7 +682,10 @@ dialog.lon.hcdl { width: min(940px,calc(100vw - 32px)) }
   .mtl { max-width: 40vw }
 }
 
-/* Nút loại trừ Quản lý, Admin, Leader; số nhân sự đã giao, còn lại */
+/* Nút loại trừ Manager, Admin, Leader, Sub-leader; số nhân sự đã giao, còn lại */
+.lien {
+  white-space: nowrap;
+}
 .hns { display: flex; gap: 12px; align-items: stretch }
 .hns>.kp6 { flex: 1; min-width: 0 }
 .ap .kp3 { grid-template-columns: repeat(3,1fr) }
@@ -849,4 +852,41 @@ dialog.lon .hoiv input { flex: none; margin-top: 3px }
 .tto .kgd b { font-size: 16px }
 .tto .kgio dl div { padding: 3px 8px }
 .cthe.rong :is(.so3,.gloai dl) div { display: flex; gap: 6px; align-items: baseline }
+
+/* Hai hàng giờ và chi phí ở Giao việc */
+#gk { display: grid; gap: 12px }
+.ap .kpgio { gap: 12px }
+.kpgio .klsx { padding: 9px 10px; gap: 9px }
+.kpgio b small { font-size: 12px; font-weight: 600; color: var(--chu2) }
+.kpgio .klsx>div { align-content: center }
+@media (max-width:1500px) {
+  .kpgio .klsx { padding: 9px 8px; gap: 8px }
+  .kpgio .klsx i { width: 26px; height: 26px }
+  .kpgio .klsx span { font-size: 11.5px; letter-spacing: -.1px }
+}
+.ap .kpgio { grid-template-columns: repeat(5,minmax(0,1fr)) }
+.ap .kpg3 { grid-template-columns: repeat(3,minmax(0,1fr)) }
+@media (min-width:761px) and (max-width:1100px) {
+  .ap .kpgio:not(.kpg3) { grid-template-columns: repeat(6,minmax(0,1fr)) }
+  .kpgio:not(.kpg3)>* { grid-column: span 2 }
+  .kpgio:not(.kpg3)>:nth-child(n+4) { grid-column: span 3 }
+}
+@media (max-width:760px) {
+  .ap .kpgio.kpgio.kpgio { grid-template-columns: 1fr 1fr; gap: 8px }
+  .kpgio.kpgio>* { grid-column: auto }
+  .kpgio.kpgio>:last-child { grid-column: 1/-1 }
+}
+
+/* Chênh lệch giờ so định mức LSX ở Giao việc */
+#gl:empty { display: none }
+.blg { padding: 10px 14px }
+.blg .hd { margin-bottom: 8px }
+.blg .hd:last-child, .blg .hd h4 { margin: 0 }
+.blg .dg { max-height: 268px }
+.blg .dg :is(td,th) { padding: 5px 10px }
+.blg .dg thead th { position: sticky; top: 0; z-index: 2 }
+.blg .dg tfoot :is(td,th) { position: sticky; bottom: 0; background: var(--nen); font-weight: 700; border-top: 1px solid var(--vien2) }
+.blg .dg .c1 { z-index: 1 }
+.blg .dg :is(thead,tfoot) .c1 { z-index: 3 }
+.blg .lgc { color: var(--c); font-weight: 700 }
 </style>

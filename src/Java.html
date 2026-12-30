@@ -71,18 +71,22 @@ const chuDM = (v, th) => {
     chu = m === 'vuot' ? `Vượt ${so1(giao - dm)} giờ` : m === 'du' ? 'Đủ định mức' : choTo ? 'Đủ giờ, thiếu nhóm' : `Còn ${so1(dm - giao)} giờ`;
   return `<span class="dmn ${m}" title="Cả app, tháng ${vnT(th)}: đã giao ${so1(giao)} trên định mức ${so1(dm)} giờ, đã thực hiện ${so1(lam)} giờ${choTo ? '. Còn nhóm trong kế hoạch chưa có việc' : ''}">${chu}</span>`;
 };
+/** Xếp mã vào lượt hỏi định mức nếu chưa có số hoặc số đã cũ. */
+const xinDM = (th, ma) => {
+  const c = DM.get(th + '|' + ma);
+  if (dmTat || (c && Date.now() - c.t <= 12e4)) return;
+  if (!dmCho.has(th)) dmCho.set(th, new Set());
+  dmCho.get(th).add(ma);
+  clearTimeout(dmHen);
+  dmHen = setTimeout(hoiDM, 150);
+};
 const nhanDM = (lsx, ngay) => {
   if (!lsx) return '';
   const th = ngay.slice(0, 7),
     ma = tron(lsx),
     khoa = th + '|' + ma,
     c = DM.get(khoa);
-  if (!dmTat && (!c || Date.now() - c.t > 12e4)) {
-    if (!dmCho.has(th)) dmCho.set(th, new Set());
-    dmCho.get(th).add(ma);
-    clearTimeout(dmHen);
-    dmHen = setTimeout(hoiDM, 150);
-  }
+  xinDM(th, ma);
   return ` <span class="dmo" data-dm="${esc(khoa)}">${c?.v ? chuDM(c.v, th) : ''}</span>`;
 };
 async function hoiDM() {
@@ -107,6 +111,7 @@ async function hoiDM() {
     const c = DM.get(o.dataset.dm);
     if (c) o.innerHTML = c.v ? chuDM(c.v, o.dataset.dm.slice(0, 7)) : '';
   });
+  $('#gl') && $('#gl').ve?.();
 }
 /** Giờ đã giao vừa đổi: giữ số cũ trên màn hình, lần vẽ tới thì hỏi lại. */
 const cuDM = () => DM.forEach(c => (c.t = 0));
@@ -667,7 +672,7 @@ const chuDau = ten => {
   return (t[0].charAt(0) + (t.length > 1 ? t.at(-1).charAt(0) : '')).toUpperCase();
 };
 function shell(giu) {
-  const quanTo = U.toanQuyen || U.vaiTro === 'Leader';
+  const quanTo = U.toanQuyen || laTruong(U.vaiTro);
   const has = k =>
     k === 'giao'
       ? U.coGiao
@@ -704,7 +709,7 @@ function shell(giu) {
   else {
     view = '';
     $('section').innerHTML =
-      '<div class="box" role="status"><h4>Tài khoản chưa được cấp quyền</h4>Nhờ Admin hoặc Quản lý bật quyền ở mục Thiết lập phân quyền, rồi bấm Làm mới.</div>';
+      '<div class="box" role="status"><h4>Tài khoản chưa được cấp quyền</h4>Nhờ Admin hoặc Manager bật quyền ở mục Thiết lập phân quyền, rồi bấm Làm mới.</div>';
   }
 }
 const ICM = {
@@ -1780,11 +1785,11 @@ function dem3(ds) {
   });
   return k;
 }
-/** Chi phí nhân công. cp: đồng cho một ngày công 8 giờ, máy chủ chỉ gửi cho Admin, Quản lý. Tính theo x.phut nên việc trùng giờ không bị tính hai lần. */
+/** Chi phí nhân công. cp: đồng cho một ngày công 8 giờ, máy chủ chỉ gửi cho Admin, Manager. Tính theo x.phut nên việc trùng giờ không bị tính hai lần. */
 const NGAY_CONG = 480,
   tienCong = (phut, cp) => Math.round((phut / NGAY_CONG) * cp),
   dong = n => n.toLocaleString('vi-VN');
-/* ---- Chi phí theo đơn giá giờ (dòng DON_GIA_GIO_DM của CAI_DAT) và chi phí theo LSX. Chỉ Admin, Quản lý nhận được số liệu ---- */
+/* ---- Chi phí theo đơn giá giờ (dòng DON_GIA_GIO_DM của CAI_DAT) và chi phí theo LSX. Chỉ Admin, Manager nhận được số liệu ---- */
 const coDau = n => (n > 0 ? '+' : n < 0 ? '−' : '') + dong(Math.abs(n)),
   phanTram = (a, b) => (b ? Math.round((a / b) * 100) : 0),
   nhanLech = (n, chu, mau) => `<span class="lech" style="--c:${mau}"><b>${coDau(n)}</b> ${chu}</span>`;
@@ -1829,6 +1834,96 @@ function theLSX(ds) {
       `<div class="box o6 klsx${lop}" style="--c:${mau}"><i>${ic(i)}</i><div><b>${v}</b>${phu ? `<small class="phu">${phu}</small>` : ''}<span>${ten}</span></div></div>`;
   return `<div class="kp4 kplsx">${the('lsx', '#265be7', ds.length, 'LSX được giao', `${co.length} có định mức`)}${the('viec', '#03529d', dong(dm), 'Chi phí định mức LSX (đồng)')}${the('tien', '#d97706', dong(tt), 'Chi phí thực tế LSX (đồng)')}${the(n > 0 ? 'tre' : 'ok', dm ? mauLech(n) : '#56657d', dm ? coDau(n) : '–', 'Chênh lệch (đồng)', dm && n ? `${n > 0 ? 'vượt' : 'dưới'} ${((Math.abs(n) / dm) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%` : '', ' noi')}</div>`;
 }
+/**
+ * Phút dự kiến x.pd của từng việc được giao: đã bỏ giờ nghỉ, việc trùng giờ của một người trong ngày chia đều phần trùng. Cùng quy tắc với phutDK_ trong Code.gs.
+ * Việc đã hủy, việc tự ghi, việc chưa làm của người vắng không có giờ giao.
+ */
+function chiaPhutDK(ds, vang) {
+  const nghi = traVang(vang),
+    nguoi = new Map();
+  ds.forEach(x => {
+    x.pd = 0;
+    if (x.tg || x.tt === 5 || !x.dbd || !x.dkt || (!x.bd && nghi(x.msnv, x.d))) return;
+    const k = x.d + x.msnv;
+    if (!nguoi.has(k)) nguoi.set(k, []);
+    doanDK(Math.min(x.loai, 2), x.dbd, x.dkt).forEach(([a, b]) => nguoi.get(k).push({ a, b, x }));
+  });
+  nguoi.forEach(l => {
+    const moc = [...new Set(l.flatMap(o => [o.a, o.b]))].sort((p, q) => p - q);
+    for (let i = 1; i < moc.length; i++) {
+      const co = l.filter(o => o.a < moc[i] && o.b > moc[i - 1]);
+      co.forEach(o => (o.x.pd += (moc[i] - moc[i - 1]) / co.length));
+    }
+  });
+}
+/** Hai hàng giờ và chi phí ở Giao việc: mọi việc, rồi riêng việc có LSX. gia: đồng một giờ, chỉ Admin, Manager nhận được; không có thì chỉ hiện giờ. */
+function hangGio(ds, gia) {
+  const tien = p => Math.round((p / 60) * gia),
+    o = (i, mau, v, ten, dv, lop = '') =>
+      `<div class="box o6 klsx${lop}" style="--c:${mau}"><i>${ic(i)}</i><div><b>${v} <small>${dv}</small></b><span>${ten}</span></div></div>`,
+    hang = (a, t) => {
+      const giao = a.reduce((n, x) => n + x.pd, 0),
+        lam = tongPhut(a),
+        n = gia ? tien(lam) - tien(giao) : (Math.round(lam / 6) - Math.round(giao / 6)) / 10,
+        dangDo = a.some(x => x.s !== 'xong' && x.s !== 'huy'),
+        so = gia ? coDau(n) : (n > 0 ? '+' : n < 0 ? '−' : '') + so1(Math.abs(n) * 60),
+        pt = giao && n ? `, ${n > 0 ? 'vượt' : 'dưới'} ${((Math.abs(lam - giao) / giao) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%` : '';
+      return `<div class="kplsx kpgio${gia ? '' : ' kpg3'}">${o('gio', '#03529d', so1(giao), t[0], 'giờ')}${o('cong', '#00796b', so1(lam), t[1], 'giờ')}${gia ? o('tien', '#03529d', dong(tien(giao)), t[2], 'đ') + o('tien', '#00796b', dong(tien(lam)), t[3], 'đ') : ''}${o(n > 0 ? 'tre' : 'ok', n > 0 ? '#c62828' : dangDo ? '#56657d' : '#00796b', so, 'Chênh lệch' + pt, gia ? 'đ' : 'giờ', ' noi')}</div>`;
+    };
+  return (
+    hang(ds, ['Giờ giao', 'Giờ thực hiện', 'Chi phí theo giờ giao', 'Chi phí theo giờ thực hiện']) +
+    hang(ds.filter(x => x.lsx), ['Tổng giờ theo LSX giao', 'Tổng giờ theo LSX thực hiện', 'Tổng chi phí LSX giao', 'Tổng chi phí LSX thực hiện'])
+  );
+}
+/**
+ * Cảnh báo chênh lệch giờ: mỗi LSX có việc trong ds, so giờ giao và giờ thực hiện với định mức. Số của cả LSX trong tháng, mọi nhóm, lấy ở DM.
+ * Trả {dong: [{ma, th, dm, giao, lam, m}], chua: số LSX chưa có định mức}, việc cần xem trước xếp trên. m là khóa của TT_LG.
+ */
+const TT_LG = {
+  lam: ['Thực hiện vượt', '#c62828'],
+  giao: ['Giao vượt', '#7c4dd6'],
+  thieu: ['Giao thiếu', '#a35a00'],
+  nhom: ['Thiếu nhóm', '#a35a00'],
+  du: ['Đủ định mức', '#00796b']
+};
+function lechGio(ds) {
+  const m = new Map();
+  let chua = 0;
+  ds.forEach(x => {
+    if (x.lsx && x.s !== 'huy') m.set(x.d.slice(0, 7) + '|' + tron(x.lsx), x);
+  });
+  const dong = [];
+  m.forEach((x, k) => {
+    const [th, ma] = [k.slice(0, 7), k.slice(8)],
+      c = DM.get(k);
+    xinDM(th, ma);
+    if (!c) return;
+    if (!c.v) return void chua++;
+    const [dm, giao, lam, tt] = c.v;
+    dong.push({ ma: x.lsx, th, dm, giao, lam, m: lam > dm ? 'lam' : giao > dm ? 'giao' : tt === 2 ? 'du' : giao < dm * U.hieuSuat ? 'thieu' : 'nhom' });
+  });
+  const thu = Object.keys(TT_LG),
+    lech = o => Math.max(Math.abs(o.giao - o.dm), o.lam - o.dm);
+  return { dong: dong.sort((a, b) => thu.indexOf(a.m) - thu.indexOf(b.m) || lech(b) - lech(a)), chua };
+}
+function bangLech({ dong, chua }, an, nhieuThang) {
+  if (!dong.length && !chua) return '';
+  const cong = k => dong.reduce((t, o) => t + o[k], 0),
+    lech = (n, lam) => `<td class="so lgc" style="--c:${n > 0 ? (lam ? '#c62828' : '#7c4dd6') : '#56657d'}">${n > 0 ? '+' : n < 0 ? '−' : ''}${so1(Math.abs(n))}</td>`,
+    so = o => `<td class="so">${so1(o.dm)}</td><td class="so">${so1(o.giao)}</td>${lech(o.giao - o.dm)}<td class="so">${so1(o.lam)}</td>${lech(o.lam - o.dm, 1)}`,
+    pill = (m, chu) => `<span class="dmn" style="--c:${TT_LG[m][1]}">${chu}</span>`;
+  return `<div class="box blg"><div class="hd"><h4>Chênh lệch giờ so định mức LSX</h4><span class="anh">${Object.keys(TT_LG)
+    .map(m => [m, dong.filter(o => o.m === m).length])
+    .filter(x => x[1])
+    .map(([m, n]) => pill(m, `${n} ${TT_LG[m][0].toLowerCase()}`))
+    .join('')}${chua ? `<span class="phu">${chua} LSX chưa có định mức</span>` : ''}${dong.length ? `<button type="button" id="anlg" aria-expanded="${!an}">${an ? 'Hiện' : 'Ẩn'} bảng</button>` : ''}</span></div>${
+    an || !dong.length
+      ? ''
+      : `<div class="dg" style="--w:720px" tabindex="0" role="region" aria-label="Bảng chênh lệch giờ so định mức"><table><thead><tr><th class="c1">LSX, cả tháng</th><th>Cảnh báo</th><th class="so">Định mức</th><th class="so">Giao</th><th class="so">Giao so định mức</th><th class="so">Thực hiện</th><th class="so">Thực hiện so định mức</th></tr></thead><tbody>${dong
+          .map(o => `<tr><th class="c1" scope="row">${esc(o.ma)}${nhieuThang ? ` <span class="phu">${vnT(o.th)}</span>` : ''}</th><td>${pill(o.m, TT_LG[o.m][0])}</td>${so(o)}</tr>`)
+          .join('')}</tbody><tfoot><tr><th class="c1" scope="row">Tổng ${dong.length} LSX (giờ)</th><td></td>${so({ dm: cong('dm'), giao: cong('giao'), lam: cong('lam') })}</tr></tfoot></table></div>`
+  }</div>`;
+}
 /** Hàng ô chỉ số: ds [[icon, màu, số, nhãn]]; lop: lớp chia cột. */
 const oSo = (ds, lop = '') =>
   `<div class="kp6 ${lop}">${ds
@@ -1847,9 +1942,12 @@ const o6 = k =>
     ['cong', '#b86e00', so1(k.tong), 'Tổng giờ']
   ]);
 /**
- * Nút loại trừ Quản lý, Admin, Leader, dùng chung cho Dashboard và Giờ còn lại, nhớ trên máy.
+ * Nút loại trừ Manager, Admin, Leader, Sub-leader, dùng chung cho Dashboard và Giờ còn lại, nhớ trên máy.
  * Code.gs bản cũ không gửi `ql` thì không hiện nút và không loại ai.
  */
+/** Trưởng nhóm: Leader (tổ trưởng) và Sub-leader (nhóm trưởng), quyền như nhau. */
+const laTruong = v => v === 'Leader' || v === 'Sub-leader',
+  GOI_VT = { Leader: 'tổ trưởng', 'Sub-leader': 'nhóm trưởng' };
 const boQL = v => {
   try {
     if (v === undefined) return localStorage.getItem('boql') === '1';
@@ -1861,10 +1959,10 @@ const boQL = v => {
 };
 const dangBoQL = nv => boQL() && nv.some(x => x.ql);
 const locQL = nv => (dangBoQL(nv) ? nv.filter(x => !x.ql) : nv);
-const KHONG_QL = 'không tính Quản lý, Admin, Leader';
+const KHONG_QL = 'không tính Manager, Admin, Leader, Sub-leader';
 const nutQL = nv =>
   nv.some(x => x.ql)
-    ? `<label class="bql"><input type="checkbox" role="switch" class="sw" id="bql" ${boQL() ? 'checked' : ''}><span>Loại trừ Quản lý, Admin, Leader</span></label>`
+    ? `<label class="bql"><input type="checkbox" role="switch" class="sw" id="bql" ${boQL() ? 'checked' : ''}><span>Loại trừ Manager, Admin, Leader, <span class="lien">Sub-leader</span></span></label>`
     : '';
 const bamQL = ve => {
   const o = $('#bql');
@@ -2496,7 +2594,7 @@ function ttCD(x) {
 const pilCD = s => `<span class="pil" style="--c:${TT_CD[s][1]}">${ic(TT_CD[s][2])}${TT_CD[s][0]}</span>`;
 const thangNay = () => U.homNay.slice(0, 7),
   vnT = t => t.split('-').reverse().join('/');
-/** Lời nhắc cho Admin, Quản lý khi chưa đổi được định mức ra giờ. */
+/** Lời nhắc cho Admin, Manager khi chưa đổi được định mức ra giờ. */
 const nhacDM = r =>
   !U.toanQuyen || (r.gia && r.coSheet)
     ? ''
@@ -2664,7 +2762,7 @@ const viecCD = ds =>
       return `<li><div><b>${esc(x.ten)}</b><small>${x.msnv} · ${vn(x.d)}</small></div><div><small>Dự kiến${x.tg ? '' : `, ${tenLoaiGio(x.loai).toLowerCase()}`}</small>${x.tg ? 'Tự ghi' : `${x.dbd}–${x.dkt} <b>${so1(x.pd)} giờ</b>`}</div><div><small>Thực hiện</small>${x.bd ? `${x.bd}–${x.kt || 'nay'} <b>${so1(x.pl)} giờ</b>` : '–'}</div><div>${pilV(x)}${x.tt === 1 ? `<small>Tiến độ ${x.td}%</small>` : ''}</div>${ghi ? `<div class="ghi">${ghi}</div>` : ''}</li>`;
     })
     .join('')}</ul>${ds.some(x => x.pl && phutViec(x) - x.pl > 1) ? '<p class="phu">Một người làm nhiều việc cùng lúc thì giờ được chia đều phần trùng.</p>' : ''}`;
-/** Chi tiết một LSX theo từng nhóm; bấm dòng nhóm để mở các việc của nhóm đó. Tiền chỉ có khi máy chủ gửi (Admin, Quản lý). */
+/** Chi tiết một LSX theo từng nhóm; bấm dòng nhóm để mở các việc của nhóm đó. Tiền chỉ có khi máy chủ gửi (Admin, Manager). */
 function hopCanDoi(x, r, ma) {
   const tien = r.gia && x.tien,
     gia = p => Math.round((p / 60) * r.gia),
@@ -2696,7 +2794,7 @@ function hopCanDoi(x, r, ma) {
           return `<tr${moi ? ` class="mocd" data-mo="${i}"` : ''}><td>${moi ? `<button type="button" aria-expanded="false" aria-controls="ct${i}">${ic('thu')}${ten}</button>` : ten}</td><td class="so">${g.viec || 'Tự ghi'}</td><td class="so">${g.nguoi || '–'}</td><td class="so">${g.viec ? `${g.xong}/${g.viec}` : '–'}</td><td class="so">${so1(g.phut)}</td>${moi ? `<td class="so">${so1(g.lam)}</td>` : ''}${tien ? `<td class="so">${dong(gia(g.phut))}</td>` : ''}</tr>${moi ? `<tr class="ctcd" id="ct${i}" hidden><td colspan="${soCot}"></td></tr>` : ''}`;
         })
         .join('') + cho.map(t => `<tr><td>${theTo(ma(t))} ${esc(t)}</td><td colspan="${soCot - 1}" class="loi">Chưa giao việc</td></tr>`).join('')
-    }</tbody></table></div>${!hang.length && !cho.length ? '<p class="phu">Kế hoạch chưa ghi nhóm, và chưa có việc nào được giao.</p>' : ''}<p class="phu gkt">${moi && hang.length ? 'Bấm dòng nhóm để xem từng việc. ' : ''}${tien ? `Đổi định mức ra giờ theo ${dong(Math.round(r.gia))} đồng một giờ. Chỉ Admin, Quản lý thấy số tiền.` : ''}</p><div class="bar" style="margin-top:12px;justify-content:flex-end"><button type="button" data-huy>Đóng</button></div>`
+    }</tbody></table></div>${!hang.length && !cho.length ? '<p class="phu">Kế hoạch chưa ghi nhóm, và chưa có việc nào được giao.</p>' : ''}<p class="phu gkt">${moi && hang.length ? 'Bấm dòng nhóm để xem từng việc. ' : ''}${tien ? `Đổi định mức ra giờ theo ${dong(Math.round(r.gia))} đồng một giờ. Chỉ Admin, Manager thấy số tiền.` : ''}</p><div class="bar" style="margin-top:12px;justify-content:flex-end"><button type="button" data-huy>Đóng</button></div>`
   );
   d.classList.add('hcdl');
   // Tải một lần cho cả LSX khi mở dòng đầu tiên; lỗi thì lần bấm sau tải lại
@@ -2893,7 +2991,7 @@ async function dash(giu) {
           .map(i => `<div><dt><s style="--c:${mauLoai(i)}"></s>${tenLoai(i)}</dt><dd>${dong(tienCong(theoLoai(ds, i), cp))}</dd></div>`)
           .join(
             ''
-          )}<div><dt>Số ngày công</dt><dd>${(k.tong / NGAY_CONG).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}</dd></div></dl>${nutQL(r.nv)}<p class="phu">Tổng giờ chia 8 giờ, nhân ${dong(cp)} đồng một ngày công. Chỉ Admin, Quản lý thấy.</p></div>`
+          )}<div><dt>Số ngày công</dt><dd>${(k.tong / NGAY_CONG).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}</dd></div></dl>${nutQL(r.nv)}<p class="phu">Tổng giờ chia 8 giờ, nhân ${dong(cp)} đồng một ngày công. Chỉ Admin, Manager thấy.</p></div>`
       : r.cp === 0
         ? '<div class="box cpnc"><p class="phu">Chưa có chi phí nhân công. Nhập chi phí một ngày công 8 giờ vào ô B2 của sheet CAI_DAT trên Google Sheets, rồi bấm Làm mới.</p></div>'
         : '';
@@ -2910,7 +3008,7 @@ async function dash(giu) {
         ...(r.vang ? [['vang', '#56657d', ns.vang, 'Nhân sự vắng']] : [])
       ],
       r.vang ? 'kp3 kp3v' : 'kp3'
-    )}${cp ? '' : nutQL(r.nv)}</div><div class="box bkpi"><div class="hd"><h4>KPI</h4><span class="anh">${nutXem('KPI')}<button id="ankpi" aria-controls="kpi"></button></span></div><div id="kpi"><div id="kpic"></div><div id="kpib"></div><p class="phu" style="margin:8px 0 0">Hiệu suất giao việc: giờ đã giao chia giờ dùng được. Hiệu suất thực hiện: giờ làm thật, gồm việc đang làm và tự ghi, chia giờ dùng được.${coTBC ? ' Việc tính cho tổ của người làm lúc giao.' : ''}${cp ? ' Chi phí chỉ Admin, Quản lý thấy.' : ''}</p></div></div>${oChiPhi}${khoiTien}<div class="box gtat">${khoiGio(gioTat)}<p class="phu">${cauHS()} Tính cho người đang hoạt động${an ? ', ' + KHONG_QL : ''}, không tính người vắng, không tính Chủ nhật nếu không có việc. Còn lại là giờ chưa được chia việc.</p></div>${coTBC ? `<div class="hdthe"><h4>Chi tiết</h4>${nutXem('chi tiết')}</div>` : ''}<div id="cacto">${cacThe()}</div>
+    )}${cp ? '' : nutQL(r.nv)}</div><div class="box bkpi"><div class="hd"><h4>KPI</h4><span class="anh">${nutXem('KPI')}<button id="ankpi" aria-controls="kpi"></button></span></div><div id="kpi"><div id="kpic"></div><div id="kpib"></div><p class="phu" style="margin:8px 0 0">Hiệu suất giao việc: giờ đã giao chia giờ dùng được. Hiệu suất thực hiện: giờ làm thật, gồm việc đang làm và tự ghi, chia giờ dùng được.${coTBC ? ' Việc tính cho tổ của người làm lúc giao.' : ''}${cp ? ' Chi phí chỉ Admin, Manager thấy.' : ''}</p></div></div>${oChiPhi}${khoiTien}<div class="box gtat">${khoiGio(gioTat)}<p class="phu">${cauHS()} Tính cho người đang hoạt động${an ? ', ' + KHONG_QL : ''}, không tính người vắng, không tính Chủ nhật nếu không có việc. Còn lại là giờ chưa được chia việc.</p></div>${coTBC ? `<div class="hdthe"><h4>Chi tiết</h4>${nutXem('chi tiết')}</div>` : ''}<div id="cacto">${cacThe()}</div>
     <div class="t21"><div class="box"><div class="hd"><h4>Thời gian tổng theo ${thang ? 'tháng' : 'ngày'} (giờ)</h4>${chuGiai(loaiCo.map(i => [tenLoai(i), mauLoai(i)]))}</div>
       ${
         k.tong
@@ -3275,7 +3373,7 @@ async function xuatExcel(q, ds, nhom, tach, cotLoai, tenLoai, cp, demNguoi, an, 
   ]).toFile(`Thong_ke_${q.tu}_${q.den}.xlsx`);
 }
 
-/* ---- Giao việc: Leader, Quản lý, Admin ---- */
+/* ---- Giao việc: Leader, Manager, Admin ---- */
 const G = { the: 'viec', timNV: '', het: false, tu: '', den: '', ngay: '', to: '', nguoi: '', tt: '', loai: '', tim: '', trang: 1 }; // tu, den: khoảng ngày của Việc trong ngày; ngay: ngày của Giờ còn lại và để giao việc
 const DAI_NGAY = 31, // cùng giới hạn với dsGiao_ trong Code.gs
   datKhoang = (tu, den) => {
@@ -3334,7 +3432,7 @@ async function giao(giu) {
     `<div class="ap">${tabGiao()}<div class="box loc lgv"><label>Từ ngày <input type="date" id="tu" value="${tu}"></label><label>Đến ngày <input type="date" id="den" value="${den}"></label>${cacTo.size > 1 ? chonO('gto', 'Nhóm', [['', 'Tất cả'], ...[...cacTo].sort((a, b) => (a[0] === '-') - (b[0] === '-') || xepChu.compare(a[1], b[1]))], G.to) : ''}${chonO('gnv', 'Nhân viên', dsNV(), G.nguoi)}
   ${chonO('gtt', 'Trạng thái', DS_TT, G.tt)}${chonO('gloai', 'Loại giờ', DS_LOAI, G.loai)}<input type="search" id="gtim" aria-label="Tìm việc, LSX, tên" placeholder="Tìm LSX, việc, tên, MSNV" value="${esc(G.tim)}">
   ${U.coImport ? '<button id="nhap">Import Excel</button>' : ''}<button class="p" id="them">Giao việc</button></div>
-  <div id="xem"></div><div id="gh"></div><div id="gk"></div><div id="gs"></div><div class="box"><div class="hd"><div class="tkn"><h4>Việc giao và kết quả ${chuKhoang(tu, den)}</h4><div class="seg" role="group" aria-label="Chọn nhanh khoảng ngày">${NHANH_G.map(([k, t]) => {
+  <div id="xem"></div><div id="gh"></div><div id="gk"></div><div id="gl"></div><div id="gs"></div><div class="box"><div class="hd"><div class="tkn"><h4>Việc giao và kết quả ${chuKhoang(tu, den)}</h4><div class="seg" role="group" aria-label="Chọn nhanh khoảng ngày">${NHANH_G.map(([k, t]) => {
     const [a, b] = range(k);
     return `<button type="button" data-kn="${k}" aria-pressed="${a === tu && b === den}">${t}</button>`;
   }).join('')}</div></div><span class="bar"><span id="ax"></span><button id="bdn" class="p" hidden></button><button id="ktn" class="p" hidden></button><button id="duyetn" hidden></button><button id="khongn" hidden></button><button id="xoan" hidden></button></span></div><div id="gc"></div><div id="gb"></div><div id="gn"></div></div></div>`;
@@ -3370,6 +3468,7 @@ async function giao(giu) {
   /** goTim: đang gõ ô tìm, dải Giờ chưa giao không đổi nên không tính lại. */
   const ve = (t = G.trang, goTim) => {
     chiaPhut(r.list).forEach(x => (x.s = trangThai(x)));
+    chiaPhutDK(r.list, r.vang);
     const thu = { choh: 0, tre: 1, dang: 2, cho: 3, xong: 4, huy: 5 },
       dau = r.list.filter(x => (!G.to || toCua(x) === G.to) && locDau(G, x));
     const khop = locCot('giao', cot, dau).sort(
@@ -3389,7 +3488,19 @@ async function giao(giu) {
     const co = new Set(ds.map(x => x.id));
     [...chon].forEach(i => co.has(i) || chon.delete(i)); // chỉ giữ việc còn trong kết quả lọc, để không xóa hay bấm giờ nhầm việc không thấy
     G.trang = Math.min(t, soTrang(ds.length, 'việc giao'));
-    $('#gk').innerHTML = o6(dem3(khop));
+    $('#gk').innerHTML = o6(dem3(khop)) + hangGio(khop, r.gia);
+    const gl = $('#gl');
+    gl.ve = () => {
+      gl.innerHTML = bangLech(lechGio(khop), G.anLech, tu.slice(0, 7) !== den.slice(0, 7));
+      const b = $('#anlg');
+      if (b)
+        b.onclick = () => {
+          G.anLech = !G.anLech;
+          gl.ve();
+          $('#anlg').focus({ preventScroll: true });
+        };
+    };
+    gl.ve();
     if (!goTim) $('#gs').innerHTML = daiGio(r, dsNgay);
     veHuy();
     const trang = cat(ds, G.trang, 'việc giao');
@@ -4021,7 +4132,7 @@ function suaViec(r, x) {
 /* Import giao việc bằng Excel */
 const COT_G = [
   ['NGAY', 13, 'bb', 'Bắt buộc', 'Ngày làm, dạng ngày/tháng/năm. Giao trước được tối đa 60 ngày.', '23/12/2026'],
-  ['MSNV', 12, 'bb', 'Bắt buộc', 'Mã số nhân viên. Leader chỉ giao được người trong nhóm mình. Xem trang tính DANH_MUC.', '1234567'],
+  ['MSNV', 12, 'bb', 'Bắt buộc', 'Mã số nhân viên. Leader, Sub-leader chỉ giao được người trong nhóm mình. Xem trang tính DANH_MUC.', '1234567'],
   ['HO_TEN', 28, 'san', 'Có sẵn', 'Chỉ để dễ nhìn, hệ thống lấy tên theo MSNV.', ''],
   ['LSX', 20, 'dk', 'Điền LSX hoặc CONG_VIEC', 'Mã LSX có trong kế hoạch của đúng ngày đó. Điền LSX thì để trống CONG_VIEC.', 'BUS.101/12'],
   ['CONG_VIEC', 28, 'dk', 'Điền LSX hoặc CONG_VIEC', 'Tên công việc trong DANH_MUC. Điền CONG_VIEC thì để trống LSX.', 'Đào tạo'],
@@ -4102,7 +4213,7 @@ const COT_K = [
 ];
 const HD_CHUNG_K = [
   'File có sẵn các việc chưa kết thúc của ngày đang chọn. Việc đã làm xong thì điền BAT_DAU đến GHI_CHU_KQ; việc không làm được thì điền BAO_HUY và NGUYEN_NHAN_HUY.',
-  'Việc báo hủy sẽ ở trạng thái Chờ duyệt hủy. Leader, Quản lý bấm Duyệt hủy ở màn hình Giao việc thì việc mới hủy.',
+  'Việc báo hủy sẽ ở trạng thái Chờ duyệt hủy. Leader, Sub-leader, Manager bấm Duyệt hủy ở màn hình Giao việc thì việc mới hủy.',
   'Việc đã kết thúc, đang chờ hủy hoặc đã hủy thì không ghi đè.',
   'Sau khi chọn file, hệ thống báo lỗi từng dòng để bạn xem trước, rồi mới ghi.'
 ];
@@ -4424,7 +4535,7 @@ async function cuatoi(giu) {
   r.list.sort((a, b) => a.d.localeCompare(b.d) || a.dbd.localeCompare(b.dbd));
   $('section').innerHTML =
     `<div class="ap"><div class="box loc"><label>Ngày <input type="date" id="d" value="${ngay}"></label><button data-n="${homQua}">Hôm qua</button><button data-n="${U.homNay}">Hôm nay</button><button data-n="${congNgay(U.homNay, 1)}">Ngày mai</button>${chonO('tnv', 'Nhân viên', [['', 'Tất cả'], ...[...r.to.nv].sort((a, b) => a.ten.localeCompare(b.ten, 'vi')).map(x => [x.msnv, `${x.ten} (${x.msnv})`])], TOI.nguoi)}${chonO('ttt', 'Trạng thái', DS_TT, TOI.tt)}${chonO('tloai', 'Loại giờ', DS_LOAI, TOI.loai)}<input type="search" id="ttim" aria-label="Tìm việc, LSX, ghi chú" placeholder="Tìm LSX, việc, ghi chú" value="${esc(TOI.tim)}"></div>
-  ${nghi(U.msnv, ngay) ? `<div class="box bao">${ic('vang')}<span>Bạn được báo vắng ${chuVang(nghi(U.msnv, ngay))}. Nếu không đúng, báo Leader.</span></div>` : ''}<div id="tk6"></div><div class="tabs" role="group" aria-label="Xem việc của"><button data-the="toi"></button><button data-the="to">Nhóm của tôi (${r.to.nv.length} người)</button></div>
+  ${nghi(U.msnv, ngay) ? `<div class="box bao">${ic('vang')}<span>Bạn được báo vắng ${chuVang(nghi(U.msnv, ngay))}. Nếu không đúng, báo Leader, Sub-leader.</span></div>` : ''}<div id="tk6"></div><div class="tabs" role="group" aria-label="Xem việc của"><button data-the="toi"></button><button data-the="to">Nhóm của tôi (${r.to.nv.length} người)</button></div>
   <div class="dongtom"><p class="phu" id="tom" role="status"></p><span id="ax"></span></div><div id="tl" class="ap"></div><div id="hl"></div><div id="cac" class="ap"></div></div>`;
   document.querySelectorAll('[data-n]').forEach(b => {
     b.className = b.dataset.n === ngay ? 'p' : '';
@@ -4547,7 +4658,7 @@ async function cuatoi(giu) {
           .join('') + nutTrang(ds.length, trang, 'việc của tôi')
       : r.list.length
         ? `<div class="box"><p class="trong">${r.list.every(x => x.tt === 2) ? 'Bạn đã kết thúc hết việc của ngày này.' : locToi(r.list).length ? 'Các việc ở đây đều đã kết thúc.' : 'Không có việc khớp bộ lọc.'}</p></div>`
-        : `<div class="box"><p class="trong">Ngày này bạn chưa được giao việc. Leader giao việc xong, bấm Làm mới để thấy.</p></div>`;
+        : `<div class="box"><p class="trong">Ngày này bạn chưa được giao việc. Leader, Sub-leader giao việc xong, bấm Làm mới để thấy.</p></div>`;
     bamTrang($('#cac'), ve);
     r.list.forEach(hien);
     tom();
@@ -4567,7 +4678,7 @@ async function cuatoi(giu) {
       (x.tt === 2 ? ` <span class="phu">${doDai(phutViec(x))}</span>` : '') +
       (trongNgay(x) || x.tt === 2 || x.tt > 3
         ? ''
-        : ` <span class="phu">${x.d > U.homNay ? 'Chưa tới ngày làm' : 'Đã qua ngày, nhờ Leader nhập giờ'}</span>`);
+        : ` <span class="phu">${x.d > U.homNay ? 'Chưa tới ngày làm' : 'Đã qua ngày, nhờ Leader, Sub-leader nhập giờ'}</span>`);
     o.querySelectorAll('.gio').forEach(i => {
       dat(i, x[i.dataset.g]);
       i.disabled = !mo;
@@ -4586,7 +4697,7 @@ async function cuatoi(giu) {
     }
     const h = q('.hv');
     h.className = 'hv ' + (x.tt === 4 ? 'loi' : x.tt === 5 ? 'phu' : 'canh');
-    h.textContent = !x.lh || x.tt === 2 ? '' : x.tt === 4 ? `Chờ Leader duyệt hủy: ${x.lh}` : x.tt === 5 ? `Lý do hủy: ${x.lh}` : x.lh;
+    h.textContent = !x.lh || x.tt === 2 ? '' : x.tt === 4 ? `Chờ Leader, Sub-leader duyệt hủy: ${x.lh}` : x.tt === 5 ? `Lý do hủy: ${x.lh}` : x.lh;
   };
   const loi = (x, chu) => {
     const o = the(x)?.querySelector('.loi[role=alert]');
@@ -4641,7 +4752,7 @@ async function cuatoi(giu) {
     gio: 'Đã lưu giờ',
     td: 'Đã lưu tiến độ',
     gc: 'Đã lưu ghi chú',
-    huy: 'Đã gửi yêu cầu hủy, chờ Leader duyệt:'
+    huy: 'Đã gửi yêu cầu hủy, chờ Leader, Sub-leader duyệt:'
   };
   const veHL = () => {
     const h = $('#hl');
@@ -4715,7 +4826,7 @@ async function cuatoi(giu) {
     huy: n =>
       hopNho(
         n > 1 ? `Báo hủy ${n} việc` : 'Báo hủy việc',
-        '<label class="o" for="h1" style="margin-top:10px">Lý do hủy<input id="h1" maxlength="200" placeholder="Ví dụ: thiếu vật tư"></label><p class="phu">Leader duyệt thì việc mới hủy. Trong lúc chờ, bạn rút lại được.</p>',
+        '<label class="o" for="h1" style="margin-top:10px">Lý do hủy<input id="h1" maxlength="200" placeholder="Ví dụ: thiếu vật tư"></label><p class="phu">Leader, Sub-leader duyệt thì việc mới hủy. Trong lúc chờ, bạn rút lại được.</p>',
         'Gửi yêu cầu hủy',
         d => {
           const lyDo = d.querySelector('#h1').value.trim();
@@ -4832,7 +4943,7 @@ async function cuatoi(giu) {
       vang = r.to.nv.filter(x => nghi(x.msnv, ngay)),
       chua = r.to.nv.filter(x => !co.has(x.msnv) && !nghi(x.msnv, ngay));
     $('#cac').innerHTML = !r.to.nv.length
-      ? `<div class="box"><p class="trong">${U.to ? 'Nhóm chưa có người.' : 'Tài khoản chưa được gán nhóm. Nhờ Admin hoặc Quản lý gán nhóm ở Thiết lập phân quyền, rồi bấm Làm mới.'}</p></div>`
+      ? `<div class="box"><p class="trong">${U.to ? 'Nhóm chưa có người.' : 'Tài khoản chưa được gán nhóm. Nhờ Admin hoặc Manager gán nhóm ở Thiết lập phân quyền, rồi bấm Làm mới.'}</p></div>`
       : `<div class="box"><div class="hd"><h4>${esc(tenTo(U.to).replace(/^nhóm/, 'Nhóm'))}, ngày ${vn(ngay)}</h4><span class="phu">Chỉ xem, không sửa được</span></div><div id="bto" class="bv"></div><div id="btn"></div>${chua.length ? `<p class="phu" style="margin:10px 0 0">Chưa có việc (${chua.length} người): ${chua.map(x => esc(x.ten)).join(', ')}</p>` : ''}${vang.length ? `<p class="phu" style="margin:10px 0 0">Vắng (${vang.length} người): ${vang.map(x => esc(x.ten)).join(', ')}</p>` : ''}</div>`;
     if (!r.to.nv.length) return;
     if (!ds.length) {
@@ -4920,7 +5031,7 @@ const oChu = (id, nhan, v, them = '') =>
 const giaTri = (d, id) => d.querySelector('#' + id).value.trim();
 
 const NS = { tim: '', to: '', toBC: '', trang: 1 };
-/** Thêm một người. Admin, Quản lý chọn nhóm; Leader thì thêm vào nhóm mình. Trả kết quả máy chủ, hoặc null. */
+/** Thêm một người. Admin, Manager chọn nhóm; Leader thì thêm vào nhóm mình. Trả kết quả máy chủ, hoặc null. */
 async function hopNhanSu(cacTo, to) {
   const r = await hopGui(
     'Thêm nhân sự',
@@ -4951,7 +5062,7 @@ async function hopNhanSu(cacTo, to) {
   }
   return r;
 }
-/** Người trong nhóm. Leader có quyền nhansu thêm người; Admin, Quản lý thêm và mở Phân quyền của từng người. */
+/** Người trong nhóm. Leader có quyền nhansu thêm người; Admin, Manager thêm và mở Phân quyền của từng người. */
 async function nhansu(giu) {
   MOI = false;
   const r = await tai('nhansu', 6e4, () => api('nhansu'), giu === true);
@@ -5041,7 +5152,7 @@ const COT_KH = [
   ['NHOM', 14, 'tc', 'Không bắt buộc', 'Tên nhóm như trong trang tính DANH_MUC. Để trống thì nhóm nào cũng thấy LSX.', 'CƠ'],
   ...['HANH_CHINH', 'TANG_CA', 'LAM_CA'].map(goiY)
 ];
-/* ---- Kế hoạch, thẻ LSX tháng và định mức: đọc KE_HOACH và DINH_MUC của tháng; Admin, Quản lý import định mức ---- */
+/* ---- Kế hoạch, thẻ LSX tháng và định mức: đọc KE_HOACH và DINH_MUC của tháng; Admin, Manager import định mức ---- */
 const COT_DM = [
   ['THANG', 12, 'bb', 'Bắt buộc', 'Tháng sản xuất, dạng tháng/năm. Nhận cả dạng T1-4.26 của Data_Kế hoạch (tháng 4 năm 2026).', '12/2026'],
   ['LSX', 18, 'bb', 'Bắt buộc', 'Cột B. Mã lệnh sản xuất, viết giống sheet KE_HOACH.', 'BUS.1037/11'],
@@ -5051,9 +5162,10 @@ const COT_DM = [
   ['DVT', 8, 'tc', 'Không bắt buộc', 'Đơn vị tính.', 'Cái'],
   ['SO_LUONG', 12, 'bb', 'Bắt buộc', 'Cột G. Số lượng cần sản xuất.', '12'],
   ['NHAN_SU_TNDH', 16, 'tc', 'Không bắt buộc', 'Nhân sự tiếp nhận đơn hàng.', ''],
-  ['DINH_MUC_SP', 14, 'dk', 'Điền cột này hoặc TONG_DINH_MUC', 'Cột I. Đơn giá định mức một sản phẩm, tính bằng đồng.', '59'],
+  ['DINH_MUC_SP', 14, 'dk', 'Điền cột này, TONG_DINH_MUC hoặc DINH_MUC_PHUT', 'Cột I. Đơn giá định mức một sản phẩm, tính bằng đồng.', '59'],
   ['TONG_DINH_MUC', 16, 'dk', 'Để trống thì tự nhân', 'Cột J. Tổng định mức của dòng, tính bằng đồng. Để trống thì lấy SO_LUONG nhân DINH_MUC_SP.', '708'],
-  ['NHOM', 16, 'tc', 'Không bắt buộc', 'Nhóm làm LSX, nhiều nhóm thì cách nhau dấu phẩy. Để trống thì nhóm nào cũng thấy LSX.', 'CƠ, HUY']
+  ['NHOM', 16, 'tc', 'Không bắt buộc', 'Nhóm làm LSX, nhiều nhóm thì cách nhau dấu phẩy. Để trống thì nhóm nào cũng thấy LSX.', 'CƠ, HUY'],
+  ['DINH_MUC_PHUT', 16, 'tc', 'Không bắt buộc', 'Cột L. Số phút thực hiện của cả dòng, đã gồm hết SO_LUONG. App cộng các dòng cùng LSX để so với giờ giao và giờ thực hiện. Để trống thì tạm đổi từ TONG_DINH_MUC.', '240']
 ];
 const tabKH = (a, b) =>
   `<div class="tabs" role="group" aria-label="Loại kế hoạch"><button data-kh="lsx">LSX theo ngày${a}</button><button data-kh="thang">LSX theo tháng, định mức</button><button data-kh="viec">Công việc${b}</button></div>`;
@@ -5137,7 +5249,7 @@ async function keHoachThang(giu) {
               [
                 'Các cột A đến J cùng vị trí với sheet Data_Kế hoạch: chép vùng A đến J ở đó rồi dán giá trị vào từ dòng 3.',
                 'Mỗi dòng là một sản phẩm của một LSX. Một LSX có nhiều sản phẩm thì app cộng lại.',
-                'Dòng giống hệt dòng đã có được bỏ qua. Cùng LSX, sản phẩm mà khác số lượng hoặc định mức thì báo lỗi, hãy sửa trên Google Sheets.',
+                'Dòng giống hệt dòng đã có được bỏ qua. Cùng LSX, sản phẩm mà khác số lượng, định mức hoặc số phút thì báo lỗi, hãy sửa trên Google Sheets.',
                 'Mỗi file tối đa 2.000 dòng. Hệ thống báo lỗi từng dòng để bạn xem trước, rồi mới ghi.'
               ]
             ),
@@ -5157,7 +5269,7 @@ async function keHoachThang(giu) {
       e.target.value = '';
       if (!f) return;
       await banNut($('#knhap'), 'Đang kiểm tra…', async () => {
-        const [{ dong: d }] = await docCot(f, [{ sheet: 'DINH_MUC', cot: tenCot(COT_DM), tuy: ['NHAN_SU_TNDH', 'NHOM', 'MA_SP', 'TEN_SP', 'KHACH_HANG', 'DVT'], ten: 'định mức' }]);
+        const [{ dong: d }] = await docCot(f, [{ sheet: 'DINH_MUC', cot: tenCot(COT_DM), tuy: ['NHAN_SU_TNDH', 'NHOM', 'DINH_MUC_PHUT', 'MA_SP', 'TEN_SP', 'KHACH_HANG', 'DVT'], ten: 'định mức' }]);
         const dong = demDong(
           d
             .filter(x => chuO(x[2]))
@@ -5437,7 +5549,7 @@ async function kehoach(giu) {
   };
   ve();
 }
-/* ---- Phân quyền: Admin, Quản lý ---- */
+/* ---- Phân quyền: Admin, Manager. Leader (tổ trưởng) và Sub-leader (nhóm trưởng) có quyền như nhau ---- */
 async function phanquyen(sel, co) {
   MOI = false;
   const us = co || (await tai('users', 0, () => api('users'), !!sel));
@@ -5446,29 +5558,30 @@ async function phanquyen(sel, co) {
   const sw = (k, t, on) => `<label><input type="checkbox" class="sw" data-q="${k}" ${on ? 'checked' : ''}>${t}</label>`;
   const loc = $('#q')?.value || '',
     khoa = u.vaiTro === 'Admin' && !U.admin,
-    toan = ['Admin', 'Quản lý'].includes(u.vaiTro);
-  let trang = 0; // Quản lý không đổi được tài khoản Admin
+    toan = ['Admin', 'Manager'].includes(u.vaiTro);
+  let trang = 0; // Manager không đổi được tài khoản Admin
   $('section').innerHTML =
     `<div class="box bar"><button class="p" id="add">Thêm nhân sự</button><input id="q" aria-label="Tìm tài khoản" placeholder="Tìm tài khoản, họ tên, nhóm, tổ" value="${esc(loc)}"></div><div class="split"><div class="box list"><div id="qc" class="ap" style="padding:10px"></div><div id="ds"></div></div>
   <div style="flex:1"><div class="box bar"><b style="flex:1">${esc(u.ten)}</b><button id="mk" ${khoa ? 'disabled' : ''}>Cấp mật khẩu tạm</button></div>${khoa ? '<p class="phu">Chỉ Admin đổi được tài khoản Admin.</p>' : ''}
   <div class="box"><b>Vai trò, nhóm và tổ</b><div class="bar" style="margin-top:8px"><label>Vai trò <select id="vt">${[
     'Admin',
-    'Quản lý',
+    'Manager',
     'Leader',
+    'Sub-leader',
     'User'
   ]
     .filter(v => v !== 'Admin' || U.admin || khoa)
-    .map(v => `<option ${v === u.vaiTro ? 'selected' : ''}>${v}</option>`)
+    .map(v => `<option value="${v}" ${v === u.vaiTro ? 'selected' : ''}>${v}${GOI_VT[v] ? ` (${GOI_VT[v]})` : ''}</option>`)
     .join('')}</select></label>
   <label>Nhóm <input id="to" list="dsto" value="${esc(u.to)}" placeholder="Tên nhóm"></label><datalist id="dsto">${[...new Set(us.map(x => x.to).filter(Boolean))].map(t => `<option value="${esc(t)}">`).join('')}</datalist>
   <label>Tổ <select id="tobc"><option value="">Chưa gán</option>${luaChon([...new Set(us.map(x => x.toBC).filter(Boolean))].sort(xepChu.compare).map(t => [t, t]), u.toBC)}</select></label></div>
   <p class="phu" style="margin:10px 0 4px">Nhóm quyết định quyền xem, giao việc, báo vắng. Tổ chỉ dùng cho báo cáo, Dashboard và KPI, không đổi quyền.</p>
-  ${u.vaiTro === 'Leader' ? sw('import', 'Import hàng loạt cho nhóm', u.quyen.includes('import')) + (u.to ? '' : '<p role="status">Leader cần có nhóm mới import và thêm nhân sự được.</p>') + sw('nhansu', 'Thêm nhân sự vào nhóm', u.quyen.includes('nhansu')) : ''}</div>
-  <div class="box"><b>Có sẵn theo vai trò</b><p style="margin:8px 0 0">${toan ? 'Tất cả các mục, dữ liệu mọi nhóm.' : `${u.vaiTro === 'Leader' ? `Việc của tôi, Thống kê, Dashboard, Giao việc. ${u.to ? 'Xem, giao việc và duyệt hủy trong' : '<b>Cần gán nhóm mới giao việc được.</b> Xem'} nhóm mình.` : 'Việc của tôi, Thống kê. Xem việc của nhóm mình, không sửa được.'}`}</p></div>
+  ${laTruong(u.vaiTro) ? sw('import', 'Import hàng loạt cho nhóm', u.quyen.includes('import')) + (u.to ? '' : '<p role="status">' + u.vaiTro + ' cần có nhóm mới import và thêm nhân sự được.</p>') + sw('nhansu', 'Thêm nhân sự vào nhóm', u.quyen.includes('nhansu')) : ''}</div>
+  <div class="box"><b>Có sẵn theo vai trò</b><p style="margin:8px 0 0">${toan ? 'Tất cả các mục, dữ liệu mọi nhóm.' : `${laTruong(u.vaiTro) ? `Việc của tôi, Thống kê, Dashboard, Giao việc. ${u.to ? 'Xem, giao việc và duyệt hủy trong' : '<b>Cần gán nhóm mới giao việc được.</b> Xem'} nhóm mình.` : 'Việc của tôi, Thống kê. Xem việc của nhóm mình, không sửa được.'}`}</p></div>
   ${
     toan
       ? ''
-      : `<div class="box"><b>Cấp thêm</b><br>${[...(u.vaiTro === 'Leader' ? [] : [['dashboard', MENU.dashboard]]), ['xemtatca', 'Xem dữ liệu mọi nhóm'], ['kehoach', 'Kế hoạch: thêm, sửa, import LSX và công việc']].map(([k, t]) => sw(k, t, u.quyen.includes(k))).join('')}</div>
+      : `<div class="box"><b>Cấp thêm</b><br>${[...(laTruong(u.vaiTro) ? [] : [['dashboard', MENU.dashboard]]), ['xemtatca', 'Xem dữ liệu mọi nhóm'], ['kehoach', 'Kế hoạch: thêm, sửa, import LSX và công việc']].map(([k, t]) => sw(k, t, u.quyen.includes(k))).join('')}</div>
   <div class="box"><b>Ghi việc ngoài việc được giao</b><br>${['theolsx', 'theoviec'].map(k => sw(k, MENU[k], u.quyen.includes(k))).join('')}</div>`
   }
   <div class="box"><b>Tài khoản</b><br>${sw('active', 'Đang hoạt động', u.active)}</div></div></div>`;
@@ -5524,9 +5637,9 @@ async function phanquyen(sel, co) {
       vaiTro = $('#vt').value,
       n = luot,
       s = $('section');
-    // Ô không hiện (vì vai trò đã có sẵn) thì giữ như cũ. Vừa thành Leader: bật sẵn import
+    // Ô không hiện (vì vai trò đã có sẵn) thì giữ như cũ. Vừa thành Leader, Sub-leader: bật sẵn import
     const quyen = ['dashboard', 'xemtatca', 'import', 'theolsx', 'theoviec', 'nhansu', 'kehoach'].filter(q =>
-      q === 'import' && vaiTro === 'Leader' && u.vaiTro !== 'Leader' ? true : $(`[data-q=${q}]`) ? on(q) : u.quyen.includes(q)
+      q === 'import' && laTruong(vaiTro) && !laTruong(u.vaiTro) ? true : $(`[data-q=${q}]`) ? on(q) : u.quyen.includes(q)
     );
     const to = $('#to').value.trim(),
       // Đổi nhóm mà nhóm mới chỉ thuộc một tổ thì tổ đổi theo; muốn khác thì chọn lại ô Tổ
@@ -5539,7 +5652,7 @@ async function phanquyen(sel, co) {
       Object.assign(u, moi);
       bao(
         `Đã lưu quyền của ${u.ten}. Người đang mở ứng dụng bấm Làm mới để nhận.` +
-          (['Admin', 'Quản lý'].includes(vaiTro) && !u.coMK ? ' Tài khoản chưa có mật khẩu, hãy bấm Cấp mật khẩu tạm.' : '')
+          (['Admin', 'Manager'].includes(vaiTro) && !u.coMK ? ' Tài khoản chưa có mật khẩu, hãy bấm Cấp mật khẩu tạm.' : '')
       );
     } finally {
       if (n === luot && s.isConnected) {
