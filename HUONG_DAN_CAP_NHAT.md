@@ -126,6 +126,12 @@ Chỉ đổi giao diện, không đổi cột Sheet, không cần chạy `nangCa
 2. **GitHub:** kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
 3. Chờ Cloudflare báo xong, tải lại web bằng Ctrl+F5, mở Dashboard, kéo xuống khối chi tiết theo tổ.
 
+## Đợt 27: khóa nội dung công việc, kế hoạch theo nhóm trong file mẫu
+Bản này gồm cả đợt 26. Không đổi cột Sheet, không cần chạy `nangCap` (nếu đang chạy đợt 25 hoặc 26).
+1. **Apps Script trước:** dán lại `Code.gs`, `Css`, `Java`, bấm Ctrl+S, rồi triển khai phiên bản mới như mục B.
+2. **GitHub ngay sau đó:** kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần. Giữa hai bước, trang cũ gõ tiêu chí ngoài danh mục sẽ bị báo lỗi.
+3. Chờ Cloudflare báo xong, tải lại web bằng Ctrl+F5, tải file mẫu giao việc mới. File mẫu cũ vẫn import được, nhưng cột TIEU_CHI phải theo danh mục.
+
 ## A. Đưa lên GitHub
 1. Mở file trong repo, bấm biểu tượng bút chì. Hoặc dùng **Add file → Upload files** như trên.
 2. **Ctrl+A** rồi dán nội dung mới, bấm **Commit changes** vào `main`.

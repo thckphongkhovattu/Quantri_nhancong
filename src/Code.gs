@@ -343,6 +343,70 @@ const tieuChiSan_ = ds => {
   const m = new Map(ds.map(x => [tron_(x.ten), x.tieuChi]));
   return viec => m.get(tron_(viec)) || '';
 };
+/* Nội dung công việc (cột TIEU_CHI): chỉ nhận tên công việc trong CONG_VIEC, tiêu chí ghi sẵn của chính công việc đó, hoặc "Khác: nội dung ghi rõ". Nhiều nội dung cách nhau dấu ;
+   laKhac_, gonND_, mauND_, docND_ cùng quy tắc với laKhac, gonND, mauND, docND trong Java.html: sửa một bên thì sửa cả hai. */
+const laKhac_ = ten => /^KHAC( ?\(|$)/.test(tron_(ten));
+/** Đưa xuống dòng và dấu ; về một dạng để so. */
+const gonND_ = v =>
+  String(v ?? '')
+    .normalize('NFC')
+    .replace(/\s*[;\n]+\s*/g, '; ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[; ]+|[; ]+$/g, '');
+/** Các nội dung được nhận, dài trước để "Giao hàng gấp" không bị hiểu là "Giao hàng". */
+const mauND_ = ds => {
+  const khac = ds.some(laKhac_);
+  return ds
+    .concat(khac ? ['Khác'] : [])
+    .map(v => ({ v, k: gonND_(v).toLowerCase(), khac: laKhac_(v) }))
+    .filter(o => o.k)
+    .sort((a, b) => b.k.length - a.k.length);
+};
+/** Tách chuỗi nội dung. Trả {chon: [nội dung], co: có mục Khác, chu: chữ ghi ở mục Khác, sai: [phần không có trong danh mục]}. Sau "Khác:" là chữ tự do đến hết. */
+const docND_ = (v, mau) => {
+  const kq = { chon: [], co: false, chu: '', sai: [] };
+  let con = gonND_(v);
+  while (con) {
+    const t = con.toLowerCase(),
+      m = mau.find(o => t.startsWith(o.k) && (o.khac ? /^( ?:|;|$)/ : /^(;|$)/).test(t.slice(o.k.length)));
+    let du = m ? con.slice(m.k.length) : con.replace(/^[^;]*/, '');
+    if (!m) kq.sai.push(con.slice(0, con.length - du.length));
+    else if (!m.khac) kq.chon.includes(m.v) || kq.chon.push(m.v);
+    else {
+      kq.co = true;
+      if (/^ ?:/.test(du)) {
+        kq.chu = du.replace(/^ ?: ?/, '');
+        du = '';
+      }
+    }
+    con = du.replace(/^[; ]+/, '');
+  }
+  return kq;
+};
+/**
+ * Hàm kiểm tra nội dung công việc của một việc giao. danhMuc: viec_(). Trả hàm (viec, tc, khac, cu, cungViec) -> {v} hoặc {loi}.
+ * tc null: lấy theo CONG_VIEC; khac: ô NOI_DUNG_KHAC của file import; cu: nội dung đang lưu của việc đang sửa, vẫn được chọn lại, kể cả chữ gõ tự do từ trước đợt 27; cungViec: việc đó không đổi nội dung, giữ nguyên thì luôn nhận.
+ */
+function kiemND_(danhMuc) {
+  const san = tieuChiSan_(danhMuc),
+    ten = danhMuc.map(x => x.ten),
+    nho = new Map();
+  return (viec, tc, khac, cu, cungViec) => {
+    const o = chu_(khac);
+    if (cungViec && !o && (tc == null || gonND_(tc) === gonND_(cu))) return { v: cu };
+    if (!nho.has(viec)) nho.set(viec, mauND_(ten.concat(san(viec))));
+    let mau = nho.get(viec);
+    if (cu && docND_(cu, mau).sai.length) mau = mauND_(ten.concat(san(viec), cu));
+    const k = docND_(tc == null ? san(viec) : tc, mau),
+      chu = o || chu_(k.chu);
+    if (k.sai.length)
+      return { loi: 'Nội dung công việc phải đúng danh sách công việc. Nhiều nội dung thì cách nhau dấu ; còn nội dung ngoài danh sách thì chọn Khác và ghi rõ' };
+    if (o && !ten.some(laKhac_)) return { loi: 'Danh mục CONG_VIEC không có mục Khác nên không nhận NOI_DUNG_KHAC' };
+    if ((k.co || laKhac_(viec)) && !chu) return { loi: 'Chọn Khác thì phải ghi rõ nội dung' };
+    const v = k.chon.concat(chu ? 'Khác: ' + chu : []).join('; ');
+    return v.length > 500 ? { loi: 'Nội dung công việc dài quá 500 ký tự, hãy chọn bớt' } : { v: chuTC_(v) };
+  };
+}
 // Bản nhớ tạm dùng chung nên giữ kế hoạch của mọi nhóm, lọc theo người xem sau khi đọc
 const keHoach_ = (u, d, moi) =>
   nho_('dm_kh2_' + d, moi, () =>
@@ -1064,15 +1128,15 @@ const bangKH_ = (u, ngay) =>
 const bangViec_ = ds => new Map(ds.map(x => [hoa_(x.ten), x.ten])),
   bangLoai_ = () => new Map(LOAI_.map(x => [hoa_(x), x]));
 /**
- * Kiểm tra các dòng giao. dong: [[số dòng, ngày, MSNV, LSX, công việc, loại giờ, giờ bắt đầu, giờ kết thúc, ghi chú, tiêu chí]].
- * Tiêu chí không gửi (null) thì lấy theo CONG_VIEC, hoặc giữ như cũ nếu đang sửa mà không đổi nội dung việc; gửi chuỗi trống là cố ý để trống.
+ * Kiểm tra các dòng giao. dong: [[số dòng, ngày, MSNV, LSX, công việc, loại giờ, giờ bắt đầu, giờ kết thúc, ghi chú, tiêu chí, nội dung khác]].
+ * Tiêu chí phải theo danh mục, xem kiemND_. Không gửi (null) thì lấy theo CONG_VIEC, hoặc giữ như cũ nếu đang sửa mà không đổi nội dung việc; gửi chuỗi trống là cố ý để trống.
  * Trả {ds, loi}. Dùng chung cho giao tay, import và sửa. giu: LSX hoặc việc đang có của dòng đang sửa, được giữ dù đã rời danh mục.
  */
 function kiemGiao_(u, ns, dong, giu) {
   const xa = congNgay_(homNay_(), 60);
   const nv = bangTK_(ns);
   const danhMuc = viec_(),
-    san = tieuChiSan_(danhMuc),
+    kiemND = kiemND_(danhMuc),
     dm = bangViec_(danhMuc),
     kh = bangKH_(
       u,
@@ -1093,7 +1157,7 @@ function kiemGiao_(u, ns, dong, giu) {
   }
   const ds = [],
     loi = [];
-  dong.forEach(([so, d, m, lsx, cv, lg, bd, kt, ghiChu, tc]) => {
+  dong.forEach(([so, d, m, lsx, cv, lg, bd, kt, ghiChu, tc, khac]) => {
     const x = nv.get(ma(m)),
       L = loai.get(hoa_(lg)),
       v = lsx
@@ -1119,7 +1183,9 @@ function kiemGiao_(u, ns, dong, giu) {
     if (sai) return void loi.push([so, sai]);
     const viec = lsx ? SX_ : v,
       maLSX = lsx ? v : '',
-      cu = giu && giu.viec === viec && giu.lsx === maLSX;
+      cu = giu && giu.viec === viec && giu.lsx === maLSX,
+      nd = giu && giu.tg ? { v: cu ? giu.tc : '' } : kiemND(viec, tc, khac, giu && giu.tc, cu); // việc tự ghi không có tiêu chí
+    if (nd.loi) return void loi.push([so, nd.loi]);
     ds.push({
       so,
       d,
@@ -1130,7 +1196,7 @@ function kiemGiao_(u, ns, dong, giu) {
       bd,
       kt,
       ghiChu: chu_(ghiChu),
-      tieuChi: tc != null ? chuTC_(tc) : cu ? giu.tc : giu && giu.tg ? '' : san(viec)
+      tieuChi: nd.v
     });
   });
   return { ds, loi };

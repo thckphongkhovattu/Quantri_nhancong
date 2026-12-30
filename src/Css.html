@@ -492,8 +492,23 @@ dialog.lon textarea { font: inherit; width: 100%; padding: 8px 10px; border: 1px
 .ho { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 10px }
 .khungtc { border: 1px solid var(--vien); border-radius: 8px; padding: 10px; margin: 12px 0 0; min-width: 0 }
 .khungtc legend { font-weight: 600; padding: 0 4px }
-.dstc { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(320px,100%),1fr)); gap: 10px; max-height: 230px; overflow: auto; margin-top: 8px }
-dialog.lon .dstc .o { overflow-wrap: anywhere }
+.dstc { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(320px,100%),1fr)); gap: 10px; max-height: min(440px,60vh); overflow: auto; margin-top: 8px; align-items: start }
+.nd { display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere }
+.nd details { padding: 0; border: 1px solid var(--vien2); border-radius: 5px; background: #fff; min-width: 0 }
+.nd summary { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 7px 10px; cursor: pointer; list-style: none }
+.nd summary::-webkit-details-marker { display: none }
+.nd summary span { flex: 1; min-width: 0 }
+.nd summary::after { content: ''; flex: none; width: 7px; height: 7px; margin: -4px 3px 0 0; border: solid var(--chu2); border-width: 0 2px 2px 0; transform: rotate(45deg) }
+.nd details[open] summary::after { margin-top: 4px; transform: rotate(225deg) }
+.nd summary:focus-visible, dialog.lon .nd>input:focus-visible { outline: 2px solid var(--nhan); outline-offset: -2px }
+.ndds { border-top: 1px solid var(--vien); padding: 4px }
+dialog.lon .ndds label { display: flex; gap: 8px; align-items: flex-start; padding: 6px; border-radius: 4px; font-weight: 400; cursor: pointer }
+.ndds label:hover { background: var(--nen) }
+dialog.lon .ndds input { flex: none; height: auto; margin-top: 3px }
+.ndds span { flex: 1; min-width: 0 }
+.ndds small { display: block; color: var(--chu2) }
+dialog.lon .nd>input { width: 100% }
+.nd [hidden] { display: none !important }
 .tc, .dg td.tc, #kb td.tc, .ds small { white-space: pre-line; overflow-wrap: anywhere }
 .khoacv { display: flex; gap: 8px; align-items: center }
 .khoacv svg { flex: none }
