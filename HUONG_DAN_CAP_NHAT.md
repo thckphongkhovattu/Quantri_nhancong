@@ -171,6 +171,13 @@ Bản này gồm cả đợt 30 và 32. Không đổi cột Sheet. Không bắt 
 3. Tải lại web bằng Ctrl+F5.
 4. Công tắc đang Off. Bật ở menu Giao việc, cạnh tiêu đề bảng, bằng tài khoản Admin hoặc Manager.
 
+## Đợt 34: công tắc tự động bắt đầu | kết thúc theo lần giao và theo dòng đang lọc
+Bản này gồm cả đợt 33. Không đổi cột Sheet, không cần chạy `nangCap`.
+1. **Apps Script trước:** dán lại `Code.gs`, `Css`, `Java`, bấm Ctrl+S, rồi triển khai phiên bản mới như mục B.
+2. **GitHub sau:** Add file → Upload files, kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
+3. Tải lại web bằng Ctrl+F5.
+4. Công tắc chung của đợt 33 không còn tác dụng. Việc đã giao trước đó đều đang Off: lọc rồi bật ở bảng Giao việc nếu cần.
+
 ## A. Đưa lên GitHub
 1. Mở file trong repo, bấm biểu tượng bút chì. Hoặc dùng **Add file → Upload files** như trên.
 2. **Ctrl+A** rồi dán nội dung mới, bấm **Commit changes** vào `main`.

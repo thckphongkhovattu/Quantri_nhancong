@@ -7,6 +7,7 @@ const fmt = (d, f) => Utilities.formatDate(d, TZ, f);
 const uid = () => Utilities.getUuid().replace(/-/g, '');
 const QUYEN_ = ['dashboard', 'xemtatca', 'import', 'theolsx', 'theoviec', 'nhansu', 'kehoach'],
   SX_ = 'Sản xuất',
+  TU_BD_ = 'Giao tự động', // giá trị cột NGUON của việc được giao có bật Tự động bắt đầu, kết thúc
   TU_GHI_ = 'Tự ghi'; // SX_: công việc của dòng có LSX; TU_GHI_: giá trị cột NGUON của việc ngoài việc được giao
 const LOAI_ = ['Hành chính', 'Tăng ca', 'Làm ca'],
   TT_ = ['Chưa bắt đầu', 'Đang làm', 'Hoàn thành', 'Đã xóa', 'Chờ hủy', 'Đã hủy'];
@@ -198,7 +199,7 @@ const tangBan_ = () => {
   CacheService.getScriptCache().put('ban', Date.now() + uid().slice(0, 6), 21600);
   quenTBD_();
 };
-/** Số bản gửi cho trang: thêm phần đổi mỗi khi có việc tự bắt đầu, để trang tải lại mà bản nhớ danh mục (theo ban_) vẫn dùng tiếp. */
+/** Số bản gửi cho trang: thêm phần đổi mỗi khi có việc tự bắt đầu, tự kết thúc, để trang tải lại mà bản nhớ danh mục (theo ban_) vẫn dùng tiếp. */
 const banTrang_ = () => ban_() + (CacheService.getScriptCache().get('bantd') || '');
 /** Nhớ tạm danh mục 2 phút, dùng chung mọi người. Danh sách trống không nhớ. moi=true: bỏ bản nhớ, đọc lại sheet. */
 function nho_(ten, moi, doc) {
@@ -510,7 +511,7 @@ function setup() {
  * Cột TO ở cuối GIAO_VIEC: tổ lúc giao; dòng cũ điền theo cột K hiện nay.
  * Thêm sheet GIAO_VIEC hoặc cột còn thiếu của nó, hàng tiêu đề của LOG,
  * VAI_TRO: 'Quản lý' đổi thành Manager; danh sách thả xuống nếu có thì thêm Manager, Leader, Sub-leader; cố định hàng tiêu đề và các cột đầu.
- * Tạo sheet CAI_DAT nếu chưa có, để chủ file nhập chi phí nhân công; thêm dòng DON_GIA_GIO_DM, TU_DONG_BAT_DAU vào sheet đó.
+ * Tạo sheet CAI_DAT nếu chưa có, để chủ file nhập chi phí nhân công; thêm dòng DON_GIA_GIO_DM vào sheet đó.
  * Tạo sheet DINH_MUC (kế hoạch và định mức theo tháng) nếu chưa có, đã có thì thêm cột còn thiếu ở cuối (cột L: DINH_MUC_PHUT). Sheet Data_Kế hoạch không bị đụng tới.
  * Chép các dòng của sheet DATA (cách ghi cũ) sang GIAO_VIEC, không sửa DATA. Dòng đã chép thì bỏ qua.
  * Kiểm tra hết rồi mới sửa: nếu có cột vướng dữ liệu khác thì dừng, chưa đổi gì.
@@ -641,11 +642,6 @@ function nangCap() {
       [MUC_DG_, '', 'Đồng một giờ, để đổi định mức ra giờ. Để trống thì lấy CHI_PHI_NGAY_CONG chia 8.']
     ]);
   }
-  // Công tắc tự động bắt đầu: thêm dòng còn thiếu, mặc định Off; đã có thì giữ
-  const coCD = new Set(rows('CAI_DAT').map(r => r[0])),
-    canTBD = !coCD.has(MUC_TBD_);
-  if (canTBD) datCD_(MUC_TBD_, 'Off');
-  if (!coCD.has(MUC_TBD_TU_)) datCD_(MUC_TBD_TU_, '');
   if (canDM) {
     const s = dm || SpreadsheetApp.getActive().insertSheet('DINH_MUC'),
       C = COT_DM_.length;
@@ -704,7 +700,7 @@ function nangCap() {
     nhieu = [...toCuaNhom_(nsMoi).values()].filter(x => x.to.length > 1),
     chua = dsTK_(nsMoi).filter(x => x.active && !x.full && !x.toBC);
   Logger.log(
-    `Đã nâng cấp. NHAN_SU: ${canNhom ? 'thêm cột NHOM' : 'đã có cột NHOM'}, ${canTo ? 'thêm cột TO' : 'đã có cột TO'}. ${doi.length ? `Đổi tiêu đề TO thành NHOM ở ${doi.map(x => x[2]).join(', ')}. ` : ''}${nhieu.length ? `Nhóm đang nằm ở nhiều tổ: ${nhieu.map(x => `${x.ten} (${x.to.join(', ')})`).join('; ')}. ` : ''}${chua.length ? `Chưa có tổ: ${ke_(chua, x => `${x.msnv} ${x.ten}`)}. ` : ''}GIAO_VIEC: ${!canGV ? 'đã đủ cột' : coGV ? 'thêm cột ' + COT_GV_.slice(coGV).join(', ') : 'vừa tạo'}. CAI_DAT: ${canCD ? 'vừa tạo, hãy nhập chi phí ngày công vào ô B2' : chiPhi_() ? 'đã có chi phí ngày công' : 'chưa có chi phí ngày công ở ô B2'}${canDG ? `, thêm dòng ${MUC_DG_}` : ''}${canTBD ? `, thêm dòng ${MUC_TBD_} (Off)` : ''}. ${doiVT ? `Đổi vai trò Quản lý thành Manager cho ${doiVT} người. ` : ''}DINH_MUC: ${!canDM ? 'đã đủ cột' : coDM ? 'thêm cột ' + COT_DM_.slice(coDM).join(', ') : 'vừa tạo'}. VANG_MAT: ${canVM ? 'vừa tạo' : 'đã có'}. ${bo.doi ? `Tính lại ${bo.doi} dòng GIAO_VIEC. ` : ''}${bo.nhac.length ? `Cần xem lại ${bo.nhac.length} chỗ: ${bo.nhac.slice(0, 10).join('; ')}. ` : ''}` +
+    `Đã nâng cấp. NHAN_SU: ${canNhom ? 'thêm cột NHOM' : 'đã có cột NHOM'}, ${canTo ? 'thêm cột TO' : 'đã có cột TO'}. ${doi.length ? `Đổi tiêu đề TO thành NHOM ở ${doi.map(x => x[2]).join(', ')}. ` : ''}${nhieu.length ? `Nhóm đang nằm ở nhiều tổ: ${nhieu.map(x => `${x.ten} (${x.to.join(', ')})`).join('; ')}. ` : ''}${chua.length ? `Chưa có tổ: ${ke_(chua, x => `${x.msnv} ${x.ten}`)}. ` : ''}GIAO_VIEC: ${!canGV ? 'đã đủ cột' : coGV ? 'thêm cột ' + COT_GV_.slice(coGV).join(', ') : 'vừa tạo'}. CAI_DAT: ${canCD ? 'vừa tạo, hãy nhập chi phí ngày công vào ô B2' : chiPhi_() ? 'đã có chi phí ngày công' : 'chưa có chi phí ngày công ở ô B2'}${canDG ? `, thêm dòng ${MUC_DG_}` : ''}. ${doiVT ? `Đổi vai trò Quản lý thành Manager cho ${doiVT} người. ` : ''}DINH_MUC: ${!canDM ? 'đã đủ cột' : coDM ? 'thêm cột ' + COT_DM_.slice(coDM).join(', ') : 'vừa tạo'}. VANG_MAT: ${canVM ? 'vừa tạo' : 'đã có'}. ${bo.doi ? `Tính lại ${bo.doi} dòng GIAO_VIEC. ` : ''}${bo.nhac.length ? `Cần xem lại ${bo.nhac.length} chỗ: ${bo.nhac.slice(0, 10).join('; ')}. ` : ''}` +
       (!chep
         ? 'Không có sheet DATA.'
         : `DATA có ${chep.tong} dòng: chép ${chep.moi} dòng sang GIAO_VIEC, ${chep.da} dòng đã có, ${chep.hong} dòng thiếu ngày hoặc MSNV nên không chép. ${chep.hong ? 'Sửa các dòng thiếu rồi chạy lại trước khi xóa DATA.' : 'Có thể xóa sheet DATA.'}`)
@@ -965,6 +961,7 @@ function baoCao_(u, ns, p) {
 /** Dòng GIAO_VIEC gửi về trình duyệt. tg: việc tự ghi. dong: số dòng trong sheet, gửi lại khi sửa để khỏi dò cả cột ID. */
 const gon_ = r => ({
   tg: r[17] === TU_GHI_,
+  ...(r[17] === TU_BD_ ? { tuBD: true } : {}),
   lg: r[17] === TU_GHI_ || r[6] === '' ? '' : luotGiao_(r),
   id: String(r[0]),
   dong: r.dong,
@@ -1052,6 +1049,7 @@ function chuan_(r) {
     kt = gioO_(r[14]);
   if (l >= 0) r[7] = LOAI_[l];
   if (tg) r[17] = TU_GHI_;
+  else if (khop_([TU_BD_], r[17]) === 0) r[17] = TU_BD_;
   r[16] = TT_[t > 2 ? t : tg || (bd && kt) ? 2 : bd ? 1 : 0];
   const td = tienDo_(r[18]);
   if (!tg && td !== null) r[18] = td === '' && r[16] === TT_[2] ? 100 : td; // việc đã xong từ trước khi có cột tiến độ là 100%
@@ -1180,7 +1178,7 @@ function dsGiao_(u, ns, p) {
     den,
     choHuy: choHuy_(s, co, tu, den),
     vang: vangCua_(co, tu < p.ngay ? tu : p.ngay, den > p.ngay ? den : p.ngay), // người vắng không hiện để giao việc, không tính giờ
-    tuBD: tuBatDau_(), // công tắc Tự động bắt đầu theo giờ giao đang On hay Off
+    coTuBD: true, // để trang biết máy chủ nhận công tắc Tự động bắt đầu, kết thúc
     lan: lanGiao_(list.concat(lsx, thang).map(x => x.lsx)),
     nv: nv.filter(x => x.active).map(x => ({ msnv: x.msnv, ten: x.ten, to: x.to, ql: laQL_(x) })),
     viec: viec_(p.moi),
@@ -1205,7 +1203,7 @@ const bangKH_ = (u, ngay) =>
 const bangViec_ = ds => new Map(ds.map(x => [hoa_(x.ten), x.ten])),
   bangLoai_ = () => new Map(LOAI_.map(x => [hoa_(x), x]));
 /**
- * Kiểm tra các dòng giao. dong: [[số dòng, ngày, MSNV, LSX, công việc, loại giờ, giờ bắt đầu, giờ kết thúc, ghi chú, tiêu chí, nội dung khác]].
+ * Kiểm tra các dòng giao. dong: [[số dòng, ngày, MSNV, LSX, công việc, loại giờ, giờ bắt đầu, giờ kết thúc, ghi chú, tiêu chí, nội dung khác, tự động bắt đầu]].
  * Tiêu chí phải theo danh mục, xem kiemND_. Không gửi (null) thì lấy theo CONG_VIEC, hoặc giữ như cũ nếu đang sửa mà không đổi nội dung việc; không được để trống.
  * Trả {ds, loi}. Dùng chung cho giao tay, import và sửa. giu: LSX hoặc việc đang có của dòng đang sửa, được giữ dù đã rời danh mục.
  */
@@ -1234,7 +1232,7 @@ function kiemGiao_(u, ns, dong, giu) {
   }
   const ds = [],
     loi = [];
-  dong.forEach(([so, d, m, lsx, cv, lg, bd, kt, ghiChu, tc, khac]) => {
+  dong.forEach(([so, d, m, lsx, cv, lg, bd, kt, ghiChu, tc, khac, tuBD]) => {
     const x = nv.get(ma(m)),
       L = loai.get(hoa_(lg)),
       v = lsx
@@ -1273,7 +1271,8 @@ function kiemGiao_(u, ns, dong, giu) {
       bd,
       kt,
       ghiChu: chu_(ghiChu),
-      tieuChi: nd.v
+      tieuChi: nd.v,
+      tuBD: tuBD === true
     });
   });
   return { ds, loi };
@@ -1503,9 +1502,8 @@ function giao_(u, ns, p) {
     const moi = loc();
     return { moi: moi.length, trung: ds.length - moi.length, loi };
   }
-  const tuBD = tuBatDau_(),
-    dauNgay = lucVN_(homNay_(), 0);
-  let batDau = 0;
+  let batDau = 0,
+    ketThuc = 0;
   const kq = khoa_(() => {
     const moi = loc(),
       luc = new Date();
@@ -1529,7 +1527,7 @@ function giao_(u, ns, p) {
         '',
         '',
         TT_[0],
-        'Giao',
+        x.tuBD ? TU_BD_ : 'Giao',
         '',
         '',
         '',
@@ -1537,11 +1535,12 @@ function giao_(u, ns, p) {
         x.tieuChi,
         x.x.toBC
       ]);
-    if (tuBD)
-      v.forEach(r => {
-        const den = lucGiao_(r);
-        if (den >= dauNgay && den <= luc.getTime() && !dienGio_(r, r[8], '')) batDau++; // giao sau giờ bắt đầu: tính từ giờ giao
-      });
+    v.forEach(r => {
+      if (r[17] !== TU_BD_ || !toiGio_(r, luc.getTime())) return;
+      const [b, k] = ghiTuDong_(r, luc.getTime()); // giao sau giờ bắt đầu, kết thúc: tính theo giờ giao
+      batDau += b;
+      ketThuc += k;
+    });
     const dau = themGV_(s, v, ns);
     return v.map((r, i) => {
       r.dong = dau + i;
@@ -1552,20 +1551,16 @@ function giao_(u, ns, p) {
     u.msnv,
     `${p.tep ? 'Import giao việc' : 'Giao việc'}: thêm ${kq.length}, trùng ${ds.length - kq.length}, lỗi ${loi.length}, cho ${new Set(ds.map(x => x.x.msnv)).size} người`
   );
-  if (batDau) log('Tự động', `Bắt đầu ${batDau} việc vừa giao, theo giờ giao`);
+  if (batDau) log('Tự động', `Bắt đầu ${batDau}, kết thúc ${ketThuc} việc vừa giao, theo giờ giao`);
   quenTBD_();
   boDM_();
-  return { luu: kq.length, batDau, trung: ds.length - kq.length, loi, list: kq, lan: lanGiao_(kq.map(x => x.lsx)) };
+  return { luu: kq.length, batDau, ketThuc, trung: ds.length - kq.length, loi, list: kq, lan: lanGiao_(kq.map(x => x.lsx)) };
 }
-/* ---- Tự động bắt đầu theo giờ giao. Công tắc là dòng TU_DONG_BAT_DAU của CAI_DAT, dùng chung cả app; chưa có dòng này là Off ----
- * On: việc được giao, chưa bắt đầu, đã tới giờ dự kiến thì BAT_DAU lấy đúng giờ dự kiến. Kết thúc vẫn bấm tay. Off: nhân viên, Leader tự bấm như cũ.
- * Không cần trigger: mỗi lượt gọi của trang xem đã tới giờ của việc gần nhất chưa. Không ai mở app thì lượt gọi kế tiếp ghi bù, vẫn theo giờ dự kiến. */
-const MUC_TBD_ = 'TU_DONG_BAT_DAU',
-  MUC_TBD_TU_ = 'TU_DONG_BAT_DAU_TU';
-const GHI_CHU_CD_ = {
-  [MUC_TBD_]: 'On: việc tự bắt đầu theo giờ giao. Off: bấm bắt đầu bằng tay. Đổi ở màn hình Giao việc.',
-  [MUC_TBD_TU_]: 'App tự ghi: ngày kiểm tra gần nhất, để ghi bù. Không cần sửa.'
-};
+/* ---- Tự động bắt đầu, kết thúc theo giờ giao. Người giao bật ở hộp Giao việc cho từng lần giao (chỉ việc có nhập số phút), hoặc ở bảng Giao việc cho các dòng đang lọc; việc đó có NGUON là TU_BD_ ----
+ * Tới giờ bắt đầu dự kiến mà chưa bắt đầu thì BAT_DAU lấy đúng giờ đó; tới giờ kết thúc dự kiến mà chưa kết thúc thì KET_THUC lấy đúng giờ đó.
+ * Tiến độ khi tự kết thúc: 100%; người làm đã báo dưới 100% thì giữ số đã báo, kèm ghi chú. Bấm tay trước thì giữ giờ bấm. Việc khác: tự bấm như cũ.
+ * Không cần trigger: mỗi lượt gọi của trang xem đã tới giờ của việc gần nhất chưa. Không ai mở app thì lượt gọi kế tiếp ghi bù, trong NGAY_BU_ ngày. */
+const NGAY_BU_ = 7;
 /** Bỏ mốc đã nhớ, lượt gọi sau xem lại sheet. */
 const quenTBD_ = () => CacheService.getScriptCache().remove('tubd');
 /** Thời điểm phút thứ p của ngày d, giờ Việt Nam. */
@@ -1577,49 +1572,53 @@ function lucGiao_(r) {
   const p = phutNgay_(bd);
   return lucVN_(ymd_(r[1]), r[7] === LOAI_[2] && p < 720 ? p + 1440 : p);
 }
-/** Ghi một dòng của CAI_DAT, chưa có thì thêm vào cuối. */
-function datCD_(muc, v) {
-  const s = sh('CAI_DAT');
-  if (!s) throw new Error('Chưa có sheet CAI_DAT. Chủ file chạy hàm nangCap trong Apps Script trước.');
-  const i = rows('CAI_DAT').findIndex(r => r[0] === muc),
-    d = i < 0 ? Math.max(2, s.getLastRow()) + 1 : i + 2;
-  if (d > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 1);
-  s.getRange(d, 2).setNumberFormat('@');
-  if (i < 0) s.getRange(d, 1, 1, 3).setValues([[muc, v, GHI_CHU_CD_[muc]]]);
-  else s.getRange(d, 2).setValue(v);
+/** Việc đã tới giờ bắt đầu dự kiến, và không quá NGAY_BU_ ngày trước. */
+const toiGio_ = (r, luc) => {
+  const den = lucGiao_(r);
+  return den <= luc && den >= lucVN_(congNgay_(homNay_(), -NGAY_BU_), 0);
+};
+/** Thời điểm kết thúc dự kiến của một dòng GIAO_VIEC. */
+const lucKetThuc_ = r => lucGiao_(r) + soPhut_(gioO_(r[8]), gioO_(r[9])) * 6e4;
+/**
+ * Việc đang làm, chưa có giờ kết thúc, tự kết thúc được theo giờ dự kiến. Bắt đầu trễ hơn cả giờ kết thúc dự kiến thì không: khoảng giờ sẽ
+ * thành gần một ngày, nên bỏ qua khi dài hơn dự kiến quá 4 giờ, để người làm tự bấm.
+ */
+const choKT_ = r => {
+  const bd = gioO_(r[13]);
+  if (r[16] !== TT_[1] || !bd || r[14] !== '' || !(lucKetThuc_(r) > 0)) return false;
+  const n = soPhut_(bd, gioO_(r[9]));
+  return n > 0 && n <= soPhut_(gioO_(r[8]), gioO_(r[9])) + 240;
+};
+/** Ghi giờ bắt đầu, rồi giờ kết thúc nếu cũng đã tới. Trả về [số bắt đầu, số kết thúc]. */
+function ghiTuDong_(r, luc) {
+  let b = 0;
+  if (r[16] === TT_[0]) {
+    if (dienGio_(r, gioO_(r[8]), '')) return [0, 0];
+    b = 1;
+  }
+  if (!choKT_(r) || lucKetThuc_(r) > luc) return [b, 0];
+  const t = tienDo_(r[18]) || 100;
+  return [b, dienGio_(r, gioO_(r[13]), gioO_(r[9]), t, t < 100 && !chu_(r[19]) ? 'Tự động kết thúc theo giờ giao' : undefined) ? 0 : 1];
 }
-/** Ghi giờ bắt đầu cho các việc đã tới giờ giao. Trả true nếu công tắc đang On. Lỗi thì bỏ qua, không chặn việc người dùng đang làm. */
-function tuBatDau_() {
-  const c = CacheService.getScriptCache(),
-    moc = c.get('tubd'); // 'off', hoặc thời điểm cần xem lại
-  if (moc === 'off') return false;
-  if (moc && Date.now() < Number(moc)) return true;
-  let bat = false;
+/** Ghi giờ bắt đầu, kết thúc cho các việc bật tự động đã tới giờ giao. Lỗi thì bỏ qua, không chặn việc người dùng đang làm. */
+function tuDong_() {
+  const c = CacheService.getScriptCache();
+  if (Date.now() < Number(c.get('tubd') || 0)) return; // 'tubd': thời điểm cần xem lại
   try {
-    const cd = caiDat_(),
-      o = muc => cd.find(r => r[0] === muc)?.[1] ?? '',
-      tuO = o(MUC_TBD_TU_);
-    bat = ['ON', 'TRUE', '1', 'X', 'CO', 'BAT'].includes(tron_(o(MUC_TBD_)));
-    if (!bat) {
-      if (tuO !== '') datCD_(MUC_TBD_TU_, ''); // bật lại thì tính từ ngày bật, không ghi bù thời gian đang Off
-      c.put('tubd', 'off', 600);
-      return false;
-    }
-    const nay = homNay_(),
-      cu = ngayDung_(String(tuO)) ? String(tuO) : ymd_(tuO),
-      xa = congNgay_(nay, -31),
-      tu = !cu || cu > nay ? nay : cu < xa ? xa : cu,
-      dau = lucVN_(tu, 0);
+    if (!sh('GIAO_VIEC')) return;
+    const nay = homNay_();
     const xem = () => {
       const nghi = traVang_(),
         luc = Date.now(),
         k = { ds: [], sau: luc + 6e5 };
-      docNgay_('GIAO_VIEC', COT_GV_.length, homQua_(tu), nay).forEach(r => {
-        if (!r[0] || r[16] !== TT_[0] || r[17] === TU_GHI_ || r[13] !== '' || r[14] !== '') return;
-        const den = lucGiao_(r);
-        if (!(den >= dau) || nghi(r[2], ymd_(r[1]))) return;
-        if (den > luc) k.sau = Math.min(k.sau, den);
-        else k.ds.push(r);
+      docNgay_('GIAO_VIEC', COT_GV_.length, congNgay_(nay, -NGAY_BU_ - 1), nay).forEach(r => {
+        if (!r[0] || r[17] !== TU_BD_) return;
+        const chua = r[16] === TT_[0] && r[13] === '' && r[14] === '' && !nghi(r[2], ymd_(r[1]));
+        if (!chua && !choKT_(r)) return;
+        const bd = lucGiao_(r),
+          kt = lucKetThuc_(r);
+        if (chua ? toiGio_(r, luc) : toiGio_(r, luc) && kt <= luc) k.ds.push(r);
+        [chua ? bd : NaN, kt].forEach(x => x > luc && (k.sau = Math.min(k.sau, x)));
       });
       return k;
     };
@@ -1627,42 +1626,64 @@ function tuBatDau_() {
     if (k.ds.length) {
       const s = sheetGV_(),
         lock = LockService.getScriptLock();
-      if (!lock.tryLock(2000)) return true; // có người đang lưu: lượt gọi sau làm tiếp
-      let xong;
+      if (!lock.tryLock(2000)) return; // có người đang lưu: lượt gọi sau làm tiếp
+      let xong,
+        b = 0,
+        kt = 0;
       try {
         k = xem(); // đọc lại trong khóa, tránh ghi đè người vừa bấm
-        xong = k.ds.filter(r => !dienGio_(r, gioO_(r[8]), ''));
+        xong = k.ds.filter(r => {
+          const [x, y] = ghiTuDong_(r, Date.now());
+          b += x;
+          kt += y;
+          return x || y;
+        });
         ghiKQ_(s, xong);
         SpreadsheetApp.flush();
       } finally {
         lock.releaseLock();
       }
       if (xong.length) {
-        log('Tự động', `Bắt đầu ${xong.length} việc theo giờ giao: ${tenViec_(xong.map(gon_))}`);
+        log('Tự động', `Bắt đầu ${b}, kết thúc ${kt} việc theo giờ giao: ${tenViec_(xong.map(gon_))}`);
         c.put('bantd', uid().slice(0, 6), 21600);
         boDM_();
       }
     }
-    if (tuO !== nay) datCD_(MUC_TBD_TU_, nay);
     c.put('tubd', String(k.sau), 600);
   } catch (e) {
-    console.error('Tự động bắt đầu: ' + e.message);
-    c.put('tubd', bat ? String(Date.now() + 6e4) : 'off', 60);
+    console.error('Tự động bắt đầu, kết thúc: ' + e.message);
+    c.put('tubd', String(Date.now() + 6e4), 60);
   }
-  return bat;
 }
-/** Bật, tắt tự động bắt đầu. p.bat: true là On. Bật thì các việc hôm nay đã tới giờ được ghi bắt đầu ngay; tắt không xóa giờ đã ghi. */
+/**
+ * Bật, tắt tự động bắt đầu, kết thúc cho các việc đang lọc ở bảng Giao việc. p.viec: [{id,dong}], p.bat: true là On.
+ * Bật: chỉ việc chưa kết thúc của hôm nay, ngày sau, hoặc ca đêm hôm qua; đã tới giờ thì ghi ngay. Tắt: giữ giờ đã ghi.
+ */
 function datTuDong_(u, ns, p) {
-  if (!u.full) throw new Error('Chỉ Admin và Manager bật, tắt được tự động bắt đầu.');
+  canGiao_(u);
   if (typeof p.bat !== 'boolean') throw new Error('Yêu cầu không hợp lệ.');
-  khoa_(() => {
-    datCD_(MUC_TBD_, p.bat ? 'On' : 'Off');
-    datCD_(MUC_TBD_TU_, p.bat ? homNay_() : '');
-  });
-  log(u.msnv, `Tự động bắt đầu theo giờ giao: ${p.bat ? 'On' : 'Off'}`);
+  const nv = bangTK_(ns),
+    nay = homNay_(),
+    kq = doiNhieu_(sheetGV_(), p.viec, r => {
+      const x = gon_(r);
+      if (!quanLy_(u, nv.get(x.msnv))) return 'Việc này không thuộc nhóm của bạn.';
+      if (x.tg) return 'Việc tự ghi không có giờ giao.';
+      if (!!x.tuBD === p.bat) return null;
+      if (p.bat) {
+        if (x.tt > 1) return 'Việc đã hoàn thành, đã hủy hoặc đang chờ hủy.';
+        if (!x.dbd || !x.dkt) return 'Việc chưa có giờ dự kiến.';
+        if (x.d < nay && !(x.d === homQua_(nay) && sangHomSau_(x))) return 'Đã qua ngày làm việc.';
+      }
+      r[17] = p.bat ? TU_BD_ : 'Giao';
+      return '';
+    });
+  if (kq.list.length) {
+    log(u.msnv, `${p.bat ? 'Bật' : 'Tắt'} tự động bắt đầu, kết thúc ${kq.list.length} việc: ${tenViec_(kq.list)}`);
+    CacheService.getScriptCache().put('bantd', uid().slice(0, 6), 21600); // trang đang mở của người khác tải lại
+  }
   quenTBD_();
-  CacheService.getScriptCache().put('bantd', uid().slice(0, 6), 21600); // trang đang mở của người khác tải lại, thấy công tắc mới
-  return { bat: tuBatDau_() };
+  tuDong_();
+  return { doi: kq.list.length, loi: kq.loi };
 }
 /** Kiểm tra chung của import bắt đầu và kết thúc: quyền, số dòng. */
 function kiemTep_(u, dong, trong) {
@@ -2171,7 +2192,7 @@ function manDau_(u, ns) {
   try {
     const ngay = homNay_(),
       view = ['dashboard', 'tongquan'].find(q => u.full || u.quyen.includes(q));
-    tuBatDau_();
+    tuDong_();
     if (!u.full && !u.leader) return { loai: 'cuatoi', ngay, v: cuaToi_(u, ns, { ngay }) };
     return { loai: 'data', ngay, v: baoCao_(u, ns, { view, tu: ngay, den: ngay }) };
   } catch (e) {
@@ -3212,7 +3233,7 @@ function api(token, action, p) {
     return true;
   }
   if (action === 'ban' && laPhien) {
-    tuBatDau_(); // chỉ đọc sheet khi có việc tới giờ, hoặc 10 phút một lần
+    tuDong_(); // chỉ đọc sheet khi có việc tới giờ, hoặc 10 phút một lần
     return banTrang_();
   }
   const ns = id ? rows('NHAN_SU') : [],
@@ -3221,7 +3242,7 @@ function api(token, action, p) {
   if (action === 'doiMK') return doiMK_(u, p, token);
   if (u.doiMK) throw new Error('Cần đổi mật khẩu tạm trước.');
   if (!Object.keys(VIEC_).includes(action)) throw new Error('Yêu cầu không hợp lệ.');
-  if (['data', 'cuatoi', 'capnhat', 'dsgiao', 'ketthuc'].includes(action)) tuBatDau_();
+  if (['data', 'cuatoi', 'capnhat', 'dsgiao', 'ketthuc'].includes(action)) tuDong_();
   return VIEC_[action](u, ns, p);
 }
 function doiMK_(u, p, token) {

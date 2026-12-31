@@ -919,6 +919,11 @@ dialog.lon .utc.sai input { border-color: var(--do); background: #fff3f3 }
 .cbv { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; padding: 10px 12px; border: 1px solid #f0c98a; border-radius: 6px; background: #fff8ea; color: #6b4300; line-height: 1.5; overflow-wrap: anywhere }
 .cbv::before { content: '!'; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--canh); color: #fff; font-weight: 700; font-size: 12px; line-height: 18px; text-align: center }
 .cbv ul { margin: 4px 0 0; padding-left: 18px }
+/* Công tắc Tự động bắt đầu, kết thúc ở hộp Giao việc và bảng Giao việc */
+.bar.tubd { margin: 10px 0; justify-content: flex-start }
+.bql input.sw { flex: 0 0 36px !important; width: 36px !important; min-width: 36px; height: 20px; min-height: 20px; margin: 0; padding: 0; border-radius: 10px }
+.bql small { font-weight: 400; color: var(--chu2) }
+.bql:has(:disabled) { color: var(--chu2); cursor: not-allowed }
 /* Giờ của từng người khi mỗi người một giờ */
 .tnguoi { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--vien2); border-radius: 6px; font-size: 13px }
 .tnguoi ul { margin: 6px 0 0; padding: 0; list-style: none; max-height: 180px; overflow: auto }

@@ -1611,7 +1611,7 @@ function chiaPhut(ds) {
 const phutViec = x => doanLam(x).reduce((t, [a, b]) => t + b - a, 0);
 /** Hai ô Loại giờ, Dự kiến của một dòng việc. */
 const oLoai = x =>
-  `<td>${vuong(x.loai)}${tenLoaiGio(x.loai)}</td><td>${x.tg ? '<span class="phu">Tự ghi</span>' : `${x.dbd}–${x.dkt}`}</td>`;
+  `<td>${vuong(x.loai)}${tenLoaiGio(x.loai)}</td><td>${x.tg ? '<span class="phu">Tự ghi</span>' : `${x.dbd}–${x.dkt}${x.tuBD && x.tt < 2 ? `<br><span class="lan" title="Tới giờ dự kiến thì tự ghi giờ bắt đầu, giờ kết thúc">Tự động</span>` : ''}`}</td>`;
 const oDai = x => {
   const n = phutViec(x);
   return !n ? '–' : x.tt === 2 ? doDai(n) : `<span class="phu" title="Đang làm, tính đến lúc này">${doDai(n)}</span>`;
@@ -3433,13 +3433,6 @@ const khoaGiao = (tu, den = tu) => 'giao' + tu + (den === tu ? '' : '_' + den),
     ['bay', '7 ngày'],
     ['thang', 'Tháng này']
   ];
-/** Công tắc tự động bắt đầu theo giờ giao, dùng chung cả app: Admin, Manager bật tắt, người khác chỉ thấy đang On hay Off. Code.gs bản cũ không gửi tuBD thì không hiện. */
-const congTac = r =>
-  typeof r.tuBD !== 'boolean'
-    ? ''
-    : U.toanQuyen
-      ? `<label class="bql tubd" title="On: việc tự bắt đầu theo giờ giao, kết thúc vẫn bấm tay. Off: bấm bắt đầu bằng tay"><input type="checkbox" role="switch" class="sw" id="tubd" ${r.tuBD ? 'checked' : ''}><span>Tự động bắt đầu theo giờ giao: <b>${r.tuBD ? 'On' : 'Off'}</b></span></label>`
-      : `<span class="phu">Tự động bắt đầu theo giờ giao: <b>${r.tuBD ? 'On' : 'Off'}</b></span>`;
 async function giao(giu) {
   if (G.the === 'lsx') return canDoi(giu === true);
   if (G.the === 'vang') return manVang(giu === true);
@@ -3483,27 +3476,8 @@ async function giao(giu) {
   <div id="xem"></div><div id="gh"></div><div id="gk"></div><div id="gl"></div><div id="gs"></div><div class="box"><div class="hd"><div class="tkn"><h4>Việc giao và kết quả ${chuKhoang(tu, den)}</h4><div class="seg" role="group" aria-label="Chọn nhanh khoảng ngày">${NHANH_G.map(([k, t]) => {
     const [a, b] = range(k);
     return `<button type="button" data-kn="${k}" aria-pressed="${a === tu && b === den}">${t}</button>`;
-  }).join('')}</div></div><span class="bar">${congTac(r)}<span id="ax"></span><button id="bdn" class="p" hidden></button><button id="ktn" class="p" hidden></button><button id="duyetn" hidden></button><button id="khongn" hidden></button><button id="xoan" hidden></button></span></div><div id="gc"></div><div id="gb"></div></div></div>`;
+  }).join('')}</div></div><span class="bar"><span id="ctd"></span><span id="ax"></span><button id="bdn" class="p" hidden></button><button id="ktn" class="p" hidden></button><button id="duyetn" hidden></button><button id="khongn" hidden></button><button id="xoan" hidden></button></span></div><div id="gc"></div><div id="gb"></div></div></div>`;
   bamTabGiao();
-  if ($('#tubd'))
-    $('#tubd').onchange = async e => {
-      const o = e.target,
-        bat = o.checked;
-      o.checked = !bat; // chỉ đổi khi máy chủ đã lưu
-      if (bat && !(await hoi('Bật tự động bắt đầu? Việc hôm nay đã tới giờ giao mà chưa bấm sẽ được ghi bắt đầu ngay theo giờ giao. Tắt lại không xóa giờ đã ghi.', [], 'Bật'))) return;
-      o.disabled = true;
-      try {
-        const k = await api('tudong', { bat });
-        quenGiao();
-        quenBaoCao();
-        bao(`Tự động bắt đầu theo giờ giao: ${k.bat ? 'On' : 'Off'}.`);
-        if (view === 'giao') await giao(true);
-      } catch (x) {
-        bao(x.message, 1);
-      } finally {
-        o.disabled = false;
-      }
-    };
   const nghi = traVang(r.vang);
   $('#gs').onclick = e => {
     if (e.target.closest('[data-xemvang]')) return moVang(tu, den);
@@ -3532,6 +3506,51 @@ async function giao(giu) {
           `<button class="nho ${lop}" data-${lam} title="${ten}" aria-label="${ten} việc ${esc(tenViec(x))} của ${esc(x.ten)}">${ic(hinh)}</button>`
       )
       .join('');
+  /**
+   * Công tắc Tự động bắt đầu, kết thúc của bảng: chỉ áp dụng cho các dòng đang lọc, mọi trang. ds: các việc đang hiện sau khi lọc.
+   * Tính trên việc bật được (chưa kết thúc, từ hôm nay, hoặc ca đêm hôm qua) và việc đang bật chưa kết thúc. On khi tất cả đều bật.
+   */
+  const veTuDong = ds => {
+    const moi = ds.filter(x => !x.tg && !x.tuBD && x.tt < 2 && x.dbd && x.dkt && (x.d > U.homNay || (trongNgay(x) && (x.d === U.homNay || x.dkt < x.dbd || sau0h(x))))),
+      dang = ds.filter(x => x.tuBD && x.tt < 2),
+      tong = moi.length + dang.length,
+      bat = tong > 0 && !moi.length;
+    $('#ctd').innerHTML =
+      `<label class="bql" title="Chỉ áp dụng cho các việc đang lọc trong bảng, chưa kết thúc"><input type="checkbox" role="switch" class="sw" id="tubdl" ${bat ? 'checked' : ''} ${tong ? '' : 'disabled'}><span>Tự động bắt đầu | kết thúc: <b>${bat ? 'On' : 'Off'}</b> <small>${!tong ? 'không có việc chưa kết thúc' : bat ? `${tong} việc đang lọc` : `${dang.length}/${tong} việc đang lọc`}</small></span></label>`;
+    $('#tubdl').onchange = async e => {
+      const o = e.target,
+        chonBat = o.checked,
+        viec = chonBat ? moi : dang;
+      o.checked = !chonBat; // chỉ đổi khi máy chủ đã lưu
+      if (
+        !(await hoi(
+          chonBat
+            ? `Bật tự động bắt đầu, kết thúc cho ${viec.length} việc đang lọc? Việc đã qua giờ giao được ghi ngay theo giờ giao, tiến độ 100% nếu chưa báo.`
+            : `Tắt tự động bắt đầu, kết thúc của ${viec.length} việc đang lọc? Giờ đã ghi được giữ.`,
+          [],
+          chonBat ? 'Bật' : 'Tắt'
+        ))
+      )
+        return;
+      o.disabled = true;
+      let doi = 0;
+      const loi = [];
+      try {
+        for (let i = 0; i < viec.length; i += 500) {
+          const k = await api('tudong', { bat: chonBat, viec: viec.slice(i, i + 500).map(maViec) });
+          doi += k.doi;
+          loi.push(...k.loi);
+        }
+        bao(`Đã ${chonBat ? 'bật' : 'tắt'} tự động bắt đầu, kết thúc cho ${doi} việc.${loi.length ? ` ${loi.length} việc không đổi được: ${loi[0][1]}` : ''}`, loi.length);
+      } catch (x) {
+        bao(x.message, 1);
+      } finally {
+        quenGiao();
+        quenBaoCao();
+        if (view === 'giao') await giao(true);
+      }
+    };
+  };
   /** goTim: đang gõ ô tìm, dải Giờ chưa giao không đổi nên không tính lại. */
   const ve = (t = G.trang, goTim) => {
     chiaPhut(r.list).forEach(x => (x.s = trangThai(x)));
@@ -3552,6 +3571,7 @@ async function giao(giu) {
       loc = locHet('giao', cot, G.tt),
       ds = G.het || loc ? khop : khop.filter(x => x.tt !== 2);
     $('#ax').innerHTML = loc ? '' : nutAn(xong.length, G.het);
+    if (r.coTuBD) veTuDong(ds);
     const co = new Set(ds.map(x => x.id));
     [...chon].forEach(i => co.has(i) || chon.delete(i)); // chỉ giữ việc còn trong kết quả lọc, để không xóa hay bấm giờ nhầm việc không thấy
     G.trang = Math.min(t, soTrang(ds.length, 'việc giao'));
@@ -3950,7 +3970,7 @@ function hopGiao(r, ngay, xong, san = {}) {
   <div class="hai"><fieldset><legend>Người làm</legend><input type="search" data-loc="nv" aria-label="Tìm người" placeholder="Tìm tên, MSNV, nhóm" style="width:100%"><div class="ds" data-ds="nv">${coMat.map(x => dong('nv', x.msnv, x.ten, `${x.msnv}${x.to ? ', ' + tenTo(x.to) : ''}`, conNV(x))).join('') || `<p class="trong">${vang.length ? 'Mọi người đều vắng ngày này.' : 'Chưa có người trong nhóm.'}</p>`}</div>${nutChon('nv', 'người')}${vang.length ? `<p class="phu dsvang">${ic('vang')}<span>Vắng ngày này, không giao được (${vang.length}): ${vang.map(x => esc(x.ten)).join(', ')}</span></p>` : ''}</fieldset>
   <fieldset><legend>Việc</legend><div class="bar"><div class="seg" role="group" aria-label="Loại việc"><button type="button" data-kieu="lsx" aria-pressed="true">LSX ngày (${lsx.length})</button><button type="button" data-kieu="thang" aria-pressed="false">LSX tháng (${thang.length})</button><button type="button" data-kieu="viec" aria-pressed="false">Công việc (${r.viec.length})</button></div><input type="search" data-loc="muc" aria-label="Tìm việc" placeholder="Tìm mã, tên việc" style="flex:1 1 100%;min-width:0"></div><p class="dienv" id="dienv" role="status"></p>
   <div class="ds" data-ds="lsx">${lsx.map(x => dong('lsx', x.lsx, x.lsx, [soLan(x.lsx) && `Đã giao ${soLan(x.lsx)} lần`, x.moTa, x.to && tenTo(x.to), x.loai.map(i => LOAI[i]).join(', ')].filter(Boolean).join(' · '), dmCua(x))).join('') || '<p class="trong">${coLSX()} Có thể giao theo công việc.</p>'}</div><div class="ds" data-ds="thang" hidden>${thang.map(x => dong('thang', x.lsx, x.lsx, [soLan(x.lsx) && `Đã giao ${soLan(x.lsx)} lần`, x.moTa, x.to && tenTo(x.to)].filter(Boolean).join(' · '), dmCua(x))).join('') || '<p class="trong">Tháng này chưa có LSX.</p>'}</div><div class="ds" data-ds="viec" hidden>${r.viec.map(x => dong('viec', x.ten, x.ten, x.tieuChi, '<em class="cong" style="--c:#03529d" hidden></em>')).join('')}</div>${nutChon('muc', 'việc')}</fieldset></div>
-  <fieldset class="khungtc" id="ktc" hidden><legend>Tiêu chí hoàn thành và thời gian</legend><div class="bar"><span class="phu" style="flex:1 1 260px"><b class="batbuoc">Bắt buộc</b> chọn nội dung công việc. Số phút thực hiện là phút của mỗi người, giờ tự nối tiếp việc đã giao trong ngày; để trống thì việc lấy giờ dự kiến ở trên. Dòng trên làm trước.</span><button type="button" id="chep">Chép ô đầu vào các ô trống</button></div><div class="dstc" id="dstc"></div></fieldset>
+  <fieldset class="khungtc" id="ktc" hidden><legend>Tiêu chí hoàn thành và thời gian</legend><div class="bar"><span class="phu" style="flex:1 1 260px"><b class="batbuoc">Bắt buộc</b> chọn nội dung công việc. Số phút thực hiện là phút của mỗi người, giờ tự nối tiếp việc đã giao trong ngày; để trống thì việc lấy giờ dự kiến ở trên. Dòng trên làm trước.</span><button type="button" id="chep">Chép ô đầu vào các ô trống</button></div>${r.coTuBD ? `<div class="bar tubd"><label class="bql" for="tubd"><input type="checkbox" role="switch" class="sw" id="tubd" aria-describedby="tugoi" disabled><span>Tự động bắt đầu | kết thúc: <b>Off</b></span></label><span class="phu" id="tugoi"></span></div>` : ''}<div class="dstc" id="dstc"></div></fieldset>
   <div class="tnguoi" id="tnguoi" hidden></div><div class="cbv" id="cbv" role="status" hidden></div><p class="loi chan" role="alert"></p><div class="bar"><span id="gtong" class="phu" role="status" style="flex:1 1 260px"></span><button type="button" id="xoaphut" hidden>Xóa số phút</button><button type="button" data-huy>Đóng</button><button class="p" type="button" id="gluu" disabled>Giao việc</button></div>`
   );
   d.classList.add('hgiao');
@@ -3965,6 +3985,7 @@ function hopGiao(r, ngay, xong, san = {}) {
     rieng = new Set(), // công việc được giao thành dòng riêng
     dien = new Set(), // công việc đang tích để điền vào LSX, LSX chọn thêm sau cũng nhận
     cacLSX = () => [...new Set([...co('lsx'), ...co('thang')])]; // một LSX chọn ở cả hai danh sách chỉ giao một lần
+  let tuBD = false; // công tắc Tự động bắt đầu, kết thúc của lần giao này; chỉ có tác dụng với việc có nhập số phút
   let thuTu = []; // các việc đang chọn, việc ưu tiên trước
   const cacMuc = () => {
       const ds = [...cacLSX().map(x => [x, '']), ...[...rieng].map(x => ['', x])],
@@ -4203,13 +4224,34 @@ function hopGiao(r, ngay, xong, san = {}) {
       a || b ? `${a} người × ${b} việc = ${a * b} dòng giao${k.tong && k.cuoi ? `. Mỗi người ${soN(k.tong)} phút, xong ${k.som === k.cuoi ? 'lúc' : `từ ${gioP(k.som)} đến`} ${gioP(k.cuoi)}` : ''}` : 'Chọn người và việc';
     if (!dangGui) q('#gluu').textContent = k.cb.length ? 'Vẫn giao việc' : 'Giao việc';
     q('#gluu').disabled = dangGui || !a || !b;
+    const st = q('#tubd');
+    if (st) {
+      const co = k.dong.filter(x => x.gio).length,
+        bat = tuBD && co > 0;
+      st.disabled = !co;
+      st.checked = bat;
+      st.closest('label').querySelector('b').textContent = bat ? 'On' : 'Off';
+      q('#tugoi').textContent = !co
+        ? 'Nhập số phút để bật được.'
+        : !bat
+          ? 'Bấm bắt đầu, kết thúc bằng tay như cũ.'
+          : co < b
+            ? `${co} việc có số phút tự bắt đầu, tự kết thúc; ${b - co} việc để trống bấm tay như cũ.`
+            : 'Tới giờ thì việc tự bắt đầu, tự kết thúc theo giờ giao.';
+    }
     q('#xoaphut').hidden = !cacMuc().some(m => gonPhut(phut.get(khoaTC(m))));
     q('[data-bo=nv]').disabled = !a;
     q('[data-bo=muc]').disabled = !b;
   };
   d.capGio = cap;
+  if (q('#tubd'))
+    q('#tubd').onchange = e => {
+      tuBD = e.target.checked;
+      cap();
+    };
   q('#xoaphut').onclick = () => {
     phut.clear();
+    tuBD = false;
     veLaiTC();
   };
   q('#dstc').addEventListener('input', e => {
@@ -4320,7 +4362,7 @@ function hopGiao(r, ngay, xong, san = {}) {
     if (l) return loiHop(d, l + '.');
     if (loiND(d, q('#dstc'), ndCua, 'Chưa giao việc')) return;
     const muc = cacMuc(),
-      dong = k.nguoi.flatMap(({ ma }, n) => muc.map((x, i) => [0, ngay, ma, ...x, LOAI[q('#gl').value], ...(gio[i][n] || gio[i][0]), q('#gc').value, chuND(ndCua(khoaTC(x)))]));
+      dong = k.nguoi.flatMap(({ ma }, n) => muc.map((x, i) => [0, ngay, ma, ...x, LOAI[q('#gl').value], ...(gio[i][n] || gio[i][0]), q('#gc').value, chuND(ndCua(khoaTC(x))), '', tuBD && !!k.dong[i].gio]));
     if (dong.length > 2000) return loiHop(d, 'Mỗi lần giao tối đa 2.000 dòng.');
     const b = e.target;
     dangGui = b.disabled = true;
@@ -4329,7 +4371,7 @@ function hopGiao(r, ngay, xong, san = {}) {
     try {
       const k = await api('giao', { dong });
       xong(k);
-      bao(`Đã giao ${k.luu} việc.` + (k.batDau ? ` ${k.batDau} việc đã tới giờ nên tự bắt đầu.` : '') + (k.trung ? ` Bỏ qua ${k.trung} việc đã giao trước đó.` : ''));
+      bao(`Đã giao ${k.luu} việc.` + (k.batDau ? ` ${k.batDau} việc đã tới giờ nên tự bắt đầu${k.ketThuc ? `, ${k.ketThuc} việc tự kết thúc` : ''}.` : '') + (k.trung ? ` Bỏ qua ${k.trung} việc đã giao trước đó.` : ''));
       if (k.loi.length) loiHop(d, `${k.loi.length} dòng không giao được: ${k.loi[0][1]}.`);
       else d.close();
     } catch (x) {
