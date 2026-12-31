@@ -430,8 +430,6 @@ const IC = {
     '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
   lsx: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/>',
   viec: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/>',
-  phieu:
-    '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
   mat: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
   o: '<circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/>',
   ten: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
@@ -458,9 +456,9 @@ const MENU = {
   kehoach: 'Kế hoạch',
   nhansu: 'Thiết lập nhân sự',
   giao: 'Giao việc',
-  cuatoi: 'Việc của tôi',
-  theolsx: 'Theo LSX',
-  theoviec: 'Theo công việc',
+  cuatoi: 'Việc cần làm',
+  theolsx: '+Add LSX',
+  theoviec: '+ Add Công việc',
   tongquan: 'Thống kê',
   dashboard: 'Dashboard',
   phanquyen: 'Thiết lập phân quyền'
@@ -656,7 +654,7 @@ async function tuCapNhat() {
   doi = false;
   await lamMoi(true).catch(() => {});
   document.querySelector('#bao .tucap')?.remove();
-  bao('Dữ liệu trên Google Sheets vừa thay đổi, màn hình đã được cập nhật.');
+  bao('Dữ liệu vừa thay đổi, màn hình đã được cập nhật.');
   const d = $('#bao').lastElementChild;
   d.classList.add('tucap');
   setTimeout(() => d.remove(), 4000); // chỉ một thông báo loại này, tắt sớm để không che nút
@@ -919,7 +917,7 @@ const cotTuGhi = kieu => [
 const HUONG_DAN = [
   'Điền ở trang tính Nhap, mỗi dòng là một người làm một LSX hoặc một công việc.',
   'Một người làm nhiều LSX hoặc công việc thì chép thêm dòng.',
-  'Chỉ dùng cho việc ngoài việc được giao. Việc đã giao thì ghi giờ ở Việc của tôi hoặc Giao việc.',
+  'Chỉ dùng cho việc ngoài việc được giao. Việc đã giao thì ghi giờ ở Việc cần làm hoặc Giao việc.',
   'Dòng đã có trong hệ thống được bỏ qua, giờ đã lưu giữ nguyên.'
 ];
 const nutExcel = () =>
@@ -1167,7 +1165,7 @@ function manNhap(kieu, ngay, all, xong = []) {
     hienLoi = false;
   $('section').innerHTML =
     `<div class="box bar"><label for="d" style="margin:0">Ngày</label><input type="date" id="d" value="${ngay}" max="${U.homNay}">${nutExcel()}</div><div id="xem"></div>
-  <div class="box"><h4>${c.tieuDe}</h4><p class="phu" style="margin:0 0 8px">Chỉ ghi việc ngoài việc được giao. Việc đã giao thì ghi giờ ở Việc của tôi.</p><textarea id="find" rows="${kieu === 'lsx' ? 2 : 1}" aria-label="Tìm ${c.ten}" placeholder="${c.tim}"></textarea>
+  <div class="box"><h4>${c.tieuDe}</h4><p class="phu" style="margin:0 0 8px">Chỉ ghi việc ngoài việc được giao. Việc đã giao thì ghi giờ ở Việc cần làm.</p><textarea id="find" rows="${kieu === 'lsx' ? 2 : 1}" aria-label="Tìm ${c.ten}" placeholder="${c.tim}"></textarea>
   <div class="bar"><button id="all">Chọn tất cả kết quả</button><button id="none">Bỏ chọn kết quả</button><span id="info" class="phu" role="status" style="flex:1 1 150px"></span><span id="ax"></span></div>
   <p id="miss" class="canh" role="status"></p><div id="lcn" style="display:grid;gap:8px;margin-bottom:8px"></div><div id="luoi"></div></div>
   <div class="box"><div class="bar" style="margin-bottom:10px"><h4 style="margin:0;flex:1">Đã chọn và giờ thực hiện</h4><span id="chung" class="bar"><label for="lg0" style="margin:0">Loại giờ</label><select id="lg0">${chonLoai([...sel.values()].pop()?.loai || 0)}</select><label for="bd0" style="margin:0">Giờ chung</label><input id="bd0" class="gio" inputmode="numeric" placeholder="07:30" aria-label="Giờ bắt đầu chung"><span>đến</span><input id="kt0" class="gio" inputmode="numeric" placeholder="09:00" aria-label="Giờ kết thúc chung"><button id="ap">Áp dụng cho tất cả</button><button id="clear">Bỏ chọn toàn bộ</button></span></div><div id="chon"></div></div>
@@ -1392,7 +1390,7 @@ function manNhap(kieu, ngay, all, xong = []) {
           (r.trung ? ` Bỏ qua ${r.trung} dòng đã lưu trước đó.` : '') +
           (r.khac.length ? ` Giờ đã lưu được giữ nguyên với: ${ke(r.khac)}.` : '') +
           (r.chong.length ? ` Có ${r.chong.length} dòng chồng giờ: ${r.chong[0][1]}.` : '') +
-          (r.giao.length ? ` Đã được giao nên không ghi thêm, hãy ghi giờ ở Việc của tôi: ${ke(r.giao)}.` : '') +
+          (r.giao.length ? ` Đã được giao nên không ghi thêm, hãy ghi giờ ở Việc cần làm: ${ke(r.giao)}.` : '') +
           (r.thieu.length ? ` Không còn trong sheet nên không lưu: ${ke(r.thieu)}.` : '')
       );
       const chua = new Set([...r.giao, ...r.thieu]);
@@ -1549,22 +1547,24 @@ const thanhTD = n => `<span class="td" aria-hidden="true"><i style="width:${n}%"
 const vuong = i => `<s class="vuong" style="--c:${mauLoai(i)}"></s>`;
 const chuGiai = ds =>
   `<div class="cg">${ds.map(([ten, mau, v]) => `<span><s style="--c:${mau}"></s>${ten}${v == null ? '' : ` <b>${v}</b>`}</span>`).join('')}</div>`;
-const so1 = m => (m / 60).toLocaleString('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const SO1 = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), // tạo một lần, vì mỗi lần tạo tốn hơn cả lúc dùng
+  so1 = m => SO1.format(m / 60);
 const MOC = Date.UTC(2020, 0, 1),
   phutTu = (d, g) => Math.round((Date.parse(d + 'T00:00:00Z') - MOC) / 6e4) + phutNgay(g); // phút tính từ một mốc chung, để cộng trừ qua ngày
 /** Phút từ lúc bắt đầu đến giờ của việc đang làm. */
-const daLam = x => phutTu(nay(), gioNay()) - phutTu(x.d, x.bd) - (x.dkt < x.dbd && x.bd < x.dkt ? 1440 : 0); // ca đêm bắt đầu sau 0 giờ: giờ đó thuộc hôm sau
+const sau0h = x => x.loai === 2 && !!x.dbd && x.dbd < '12:00', // Làm ca bắt đầu sau 0 giờ: thuộc đêm của ngày giao, làm vào hôm sau
+  daLam = x => phutTu(nay(), gioNay()) - phutTu(x.d, x.bd) - ((x.dkt < x.dbd && x.bd < x.dkt) || (sau0h(x) && x.bd < '12:00') ? 1440 : 0); // ca đêm bắt đầu sau 0 giờ: giờ đó thuộc hôm sau
 /** Trạng thái hiển thị. Quá hạn: hết giờ dự kiến mà chưa bắt đầu, hoặc đã bắt đầu quá 16 giờ mà quên bấm kết thúc. */
 function trangThai(x) {
   if (x.tt === 5) return 'huy';
   if (x.tt === 4) return 'choh';
   if (x.tt === 2) return 'xong';
   if (x.tt === 1) return daLam(x) > 960 ? 'tre' : 'dang';
-  return x.dbd && x.dkt && phutTu(x.d, x.dbd) + soPhut(x.dbd, x.dkt) < phutTu(nay(), gioNay()) ? 'tre' : 'cho';
+  return x.dbd && x.dkt && phutTu(x.d, x.dbd) + (sau0h(x) ? 1440 : 0) + soPhut(x.dbd, x.dkt) < phutTu(nay(), gioNay()) ? 'tre' : 'cho';
 }
 /** Còn bấm giờ được: việc trong ngày, hoặc việc qua đêm của hôm trước. Cùng quy tắc với capNhat_ trong Code.gs. */
 const trongNgay = x =>
-  x.d === U.homNay || (x.d === congNgay(U.homNay, -1) && ((x.dbd && x.dkt && phutNgay(x.dkt) < phutNgay(x.dbd)) || gioNay() < '06:00'));
+  x.d === U.homNay || (x.d === congNgay(U.homNay, -1) && ((x.dbd && x.dkt && phutNgay(x.dkt) < phutNgay(x.dbd)) || sau0h(x) || gioNay() < '06:00'));
 /** Các khoảng [từ, đến] tính công của một việc; việc Hành chính trừ giờ nghỉ trưa. */
 function doanLam(x) {
   if (x.tt === 5) return []; // việc đã hủy không tính giờ
@@ -1622,7 +1622,7 @@ const chuTrungGio = ds =>
     ? '<p class="phu gkt">Thời lượng là thời gian đã ghi của từng việc. Một người làm nhiều việc cùng lúc thì các chỉ số giờ phía trên chia đều phần trùng, để không vượt giờ làm thật.</p>'
     : '';
 /** Tiêu chí hoàn thành của một việc, trống nếu việc không có. */
-const oTC = x => (x.tc ? `<div class="tc"><b>Tiêu chí:</b>${x.tc.includes('\n') ? '\n' : ' '}${esc(x.tc)}</div>` : '');
+const oTC = x => (x.tc ? `<div class="tc"><b>Nội dung:</b>${x.tc.includes('\n') ? '\n' : ' '}${esc(x.tc)}</div>` : '');
 /** Nội dung có sẵn của một công việc: tiêu chí trong danh mục, không có thì chính tên công việc; trống với việc Khác và việc theo LSX. Cùng quy tắc với tieuChiSan_ trong Code.gs. */
 const tcSan = (r, viec) => {
   const x = r.viec.find(o => tron(o.ten) === tron(viec || 'Sản xuất'));
@@ -1757,11 +1757,11 @@ const loiND = (d, khung, lay, dau) => {
 /** Cột của các bảng việc. het: lọc theo cột này thì hiện cả việc đã kết thúc. */
 const COT_VIEC = {
   nv: { ten: 'Nhân viên', v: x => `${x.ten} ${x.msnv}` },
-  nd: { ten: 'LSX hoặc công việc', v: tenViec },
+  nd: { ten: 'LSX | Công việc', v: tenViec },
   d: { ten: 'Ngày', v: x => vn(x.d), s: x => Date.parse(x.d) },
   loai: { ten: 'Loại giờ', v: x => tenLoaiGio(x.loai), s: x => x.loai },
   dk: { ten: 'Dự kiến', v: x => (x.tg ? 'Tự ghi' : `${x.dbd}–${x.dkt}`) },
-  gc: { ten: 'Tiêu chí, ghi chú', v: x => [x.tc, x.ghiChu, x.gn, x.tt !== 2 && x.lh] },
+  gc: { ten: 'Nội dung thực hiện', v: x => [x.tc, x.ghiChu, x.gn, x.tt !== 2 && x.lh] },
   tt: { ten: 'Trạng thái', het: 1, v: x => (thieu(x) ? `Kết thúc ${x.td}%` : TT[trangThai(x)][0]) },
   td: { ten: 'Tiến độ', v: x => !x.tg && x.tt !== 5 && x.td + '%', s: x => x.td },
   bd: { ten: 'Bắt đầu', so: 1, v: x => x.bd },
@@ -1831,7 +1831,7 @@ function khoiDM(tong, giao, xong, gia, pham) {
     lech = (n, thieu, du) => (n < 0 ? nhanLech(n, thieu[0], thieu[1]) : n > 0 ? nhanLech(n, du, '#c62828') : nhanLech(0, 'đủ', '#00796b')),
     hang = (ten, p, chu, mau, phai) =>
       `<div class="hdm"><div><b>${ten}</b><span class="phu">${so1(p)} ${chu}</span></div><div class="tdm"><div class="thanh"><i style="width:${Math.min(100, phanTram(p, tong))}%;--c:${mau}"></i></div><span class="phu">${phanTram(p, tong)}% định mức</span></div><strong>${dong(tien(p))}</strong><div class="ldm">${phai}</div></div>`;
-  return `<div class="box cpdm"><div class="hd"><h4>Chi phí theo giờ nhân sự (đồng)</h4><span class="phu">${pham}</span></div>${hang('Chi phí định mức', tong, 'giờ nhân sự', '#03529d', '<span class="phu">Mốc so sánh</span>')}${hang('Chi phí đã giao', giao, 'giờ đã giao', '#d97706', lech(tien(giao) - tien(tong), ['chưa giao', '#8a5200'], 'vượt'))}${hang('Chi phí đã hoàn thành', xong, 'giờ đã xong', '#00796b', lech(tien(xong) - tien(giao), ['chưa hoàn thành', '#56657d'], 'vượt đã giao'))}</div>`;
+  return `<div class="box cpdm"><div class="hd"><h4>Chi phí theo giờ nhân sự (đồng)</h4><span class="phu">${pham}</span></div>${hang('Chi phí định mức', tong, 'giờ', '#03529d', '<span class="phu">Định mức so sánh</span>')}${hang('Chi phí đã giao', giao, 'giờ đã giao', '#d97706', lech(tien(giao) - tien(tong), ['Chưa giao', '#8a5200'], 'vượt'))}${hang('Chi phí đã HT', xong, 'giờ đã HT', '#00796b', lech(tien(xong) - tien(giao), ['Chưa HT', '#56657d'], 'vượt đã giao'))}</div>`;
 }
 /** Các LSX có việc trong ds (đã lọc ngày, nhóm, loại giờ). lsx: định mức và giờ cả LSX từ máy chủ. Trả từng LSX, vượt nhiều nhất trước, chưa có định mức sau cùng. */
 function gopLSX(ds, lsx, gia) {
@@ -1864,7 +1864,7 @@ function theLSX(ds) {
     n = tt - dm,
     the = (i, mau, v, ten, phu = '', lop = '') =>
       `<div class="box o6 klsx${lop}" style="--c:${mau}"><i>${ic(i)}</i><div><b>${v}</b>${phu ? `<small class="phu">${phu}</small>` : ''}<span>${ten}</span></div></div>`;
-  return `<div class="kp4 kplsx">${the('lsx', '#265be7', ds.length, 'LSX được giao', `${co.length} có định mức`)}${the('viec', '#03529d', dong(dm), 'Chi phí định mức LSX (đồng)')}${the('tien', '#d97706', dong(tt), 'Chi phí thực tế LSX (đồng)')}${the(n > 0 ? 'tre' : 'ok', dm ? mauLech(n) : '#56657d', dm ? coDau(n) : '–', 'Chênh lệch (đồng)', dm && n ? `${n > 0 ? 'vượt' : 'dưới'} ${((Math.abs(n) / dm) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%` : '', ' noi')}</div>`;
+  return `<div class="kp4 kplsx">${the('lsx', '#265be7', ds.length, 'LSX được giao', `${co.length} có định mức`)}${the('viec', '#03529d', dong(dm), 'CP định mức LSX (vnđ)')}${the('tien', '#d97706', dong(tt), 'CP thực tế LSX (vnđ)')}${the(n > 0 ? 'tre' : 'ok', dm ? mauLech(n) : '#56657d', dm ? coDau(n) : '–', 'Chênh lệch (vnđ)', dm && n ? `${n > 0 ? 'vượt' : 'dưới'} ${((Math.abs(n) / dm) * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%` : '', ' noi')}</div>`;
 }
 /**
  * Phút dự kiến x.pd của từng việc được giao: đã bỏ giờ nghỉ, việc trùng giờ của một người trong ngày chia đều phần trùng. Cùng quy tắc với phutDK_ trong Code.gs.
@@ -1903,8 +1903,8 @@ function hangGio(ds, gia) {
       return `<div class="kplsx kpgio${gia ? '' : ' kpg3'}">${o('gio', '#03529d', so1(giao), t[0], 'giờ')}${o('cong', '#00796b', so1(lam), t[1], 'giờ')}${gia ? o('tien', '#03529d', dong(tien(giao)), t[2], 'đ') + o('tien', '#00796b', dong(tien(lam)), t[3], 'đ') : ''}${o(n > 0 ? 'tre' : 'ok', n > 0 ? '#c62828' : dangDo ? '#56657d' : '#00796b', so, 'Chênh lệch' + pt, gia ? 'đ' : 'giờ', ' noi')}</div>`;
     };
   return (
-    hang(ds, ['Giờ giao', 'Giờ thực hiện', 'Chi phí theo giờ giao', 'Chi phí theo giờ thực hiện']) +
-    hang(ds.filter(x => x.lsx), ['Tổng giờ theo LSX giao', 'Tổng giờ theo LSX thực hiện', 'Tổng chi phí LSX giao', 'Tổng chi phí LSX thực hiện'])
+    hang(ds, ['Giờ giao', 'Giờ thực hiện', 'CP theo giờ giao', 'CP theo giờ thực hiện']) +
+    hang(ds.filter(x => x.lsx), ['Tổng giờ LSX giao', 'Tổng giờ thực hiện', 'Tổng CP LSX giao', 'Tổng CP LSX thực hiện'])
   );
 }
 /**
@@ -1967,10 +1967,10 @@ const oSo = (ds, lop = '') =>
 const o6 = k =>
   oSo([
     ['giao', '#03529d', k.giao, 'Việc giao'],
-    ['ok', '#00796b', k.xong, 'Việc hoàn thành'],
+    ['ok', '#00796b', k.xong, 'Hoàn thành'],
     ['lam', '#265be7', k.dang, 'Đang làm'],
     ['tre', '#c62828', k.tre, 'Quá hạn'],
-    ['gio', '#0284c7', so1(k.ht), 'Giờ hoàn thành'],
+    ['gio', '#0284c7', so1(k.ht), 'Giờ HT'],
     ['cong', '#b86e00', so1(k.tong), 'Tổng giờ']
   ]);
 /**
@@ -1991,10 +1991,11 @@ const boQL = v => {
 };
 const dangBoQL = nv => boQL() && nv.some(x => x.ql);
 const locQL = nv => (dangBoQL(nv) ? nv.filter(x => !x.ql) : nv);
-const KHONG_QL = 'không tính Manager, Admin, Leader, Sub-leader';
+// QL: Manager, TT: Leader (tổ trưởng), NT: Sub-leader (nhóm trưởng), AD: Admin
+const KHONG_QL = 'không tính QL, TT, NT, AD';
 const nutQL = nv =>
   nv.some(x => x.ql)
-    ? `<label class="bql"><input type="checkbox" role="switch" class="sw" id="bql" ${boQL() ? 'checked' : ''}><span>Loại trừ Manager, Admin, Leader, <span class="lien">Sub-leader</span></span></label>`
+    ? `<label class="bql"><input type="checkbox" role="switch" class="sw" id="bql" ${boQL() ? 'checked' : ''}><span title="QL: Manager, TT: Leader (tổ trưởng), NT: Sub-leader (nhóm trưởng), AD: Admin">Loại trừ QL, TT, NT, <span class="lien">AD</span></span></label>`
     : '';
 const bamQL = ve => {
   const o = $('#bql');
@@ -2161,7 +2162,7 @@ function maTo(ds) {
   });
   return t => m.get(chuanTo(t)) || { ma: '?', mau: '#64748b', ten: t };
 }
-const theTo = (o, them = '') => `<span class="mto ${them}" style="--c:${o.mau}" title="${esc(tenTo(o.ten))}">${esc(o.ma)}</span>`;
+const theTo = o => `<span class="mto" style="--c:${o.mau}" title="${esc(tenTo(o.ten))}">${esc(o.ma)}</span>`;
 const chuGiaiTo = (ds, ma) => `<div class="cgt">${ds.map(t => `<span>${theTo(ma(t))}${esc(t)}</span>`).join('')}</div>`;
 
 /* ---- Các thẻ phụ của Giao việc: Giờ còn lại, LSX theo nhóm, Báo vắng ---- */
@@ -2204,9 +2205,9 @@ function daiGio(r, cacNgay) {
   return `<div class="box daig"><b>${ic('gio')}Giờ chưa giao${cacNgay.length > 1 ? ` trong ${cacNgay.length} ngày` : ''}</b>${ds
     .map(
       ([k, t, g]) =>
-        `<button data-xemgio="${esc(k || '-')}" style="--c:${mauHS(g.hs)}" title="Xem giờ còn lại của ${esc(t ? tenTo(t) : KHONG_TO)}">${t ? theTo(ma(t)) : ''}<span><b>${so1(g.con)} giờ</b> <small>${g.chua && cacNgay.length < 2 ? g.chua + ' người chưa có việc' : 'đã giao ' + g.hs + '%'}</small></span></button>`
+        `<button data-xemgio="${esc(k || '-')}" style="--c:${mauHS(g.hs)}" title="Xem giờ còn lại của ${esc(t ? tenTo(t) : KHONG_TO)}">${t ? theTo(ma(t)) : ''}<span><b>${so1(g.con)} giờ</b> <small>${g.chua && cacNgay.length < 2 ? g.chua + ' người chưa có việc' : 'Đã giao ' + g.hs + '%'}</small></span></button>`
     )
-    .join('')}${soVang ? `<button data-xemvang style="--c:#8a5200" title="Xem người vắng">${ic('vang')}<span><b>${soVang} người vắng</b> <small>không tính giờ</small></span></button>` : ''}${dangBoQL(r.nv) ? `<small>${KHONG_QL[0].toUpperCase() + KHONG_QL.slice(1)}</small>` : ''}</div>`;
+    .join('')}${soVang ? `<button data-xemvang style="--c:#8a5200" title="Xem người vắng">${ic('vang')}<span><b>${soVang} người vắng</b> <small>Không tính giờ</small></span></button>` : ''}${dangBoQL(r.nv) ? `<small>${KHONG_QL[0].toUpperCase() + KHONG_QL.slice(1)}</small>` : ''}</div>`;
 }
 /** Thẻ Giờ còn lại: theo nhóm, rồi từng người với các khoảng giờ trống và nút giao thêm. */
 function manGio(r, ngay) {
@@ -2999,13 +3000,13 @@ async function dash(giu) {
                 ? ['#00796b', 'Đúng tiến độ', 'ok']
                 : ['#56657d', 'Chưa giao việc', 'gio'],
             loai = loaiCo.filter(i => i < 3 || theoLoai(a, 3)).map(i => [i, theoLoai(a, i)]);
-          return `<article class="box tto" style="--c:${tt[0]}"><div class="dau"><h4>${esc(ten)}</h4><div><span class="phu">${n.tong} người${n.vang ? `, ${n.vang} vắng` : ''}</span><span class="pil">${ic(tt[2])}${tt[1]}</span></div></div>
-        <div class="giua"><div class="vong" style="--p:${p}%"><b>${p}%</b></div><div class="viec"><p><b>${k.xong}</b> / ${k.giao} việc xong</p><p title="Nhân sự đã được giao việc, không kể người vắng"><b>${n.giao}</b> / ${n.tong - n.vang} người đã giao</p></div></div>
-        <dl class="so3"><div><dt title="Giờ của việc được giao đã hoàn thành">Giờ xong</dt><dd>${so1(k.ht)}</dd></div><div><dt title="Thêm việc đang làm và việc tự ghi">Thời gian tổng</dt><dd>${so1(k.tong)}</dd></div>${cp ? `<div><dt title="Đơn vị: đồng">Chi phí</dt><dd>${dong(tienCong(k.tong, cp))}</dd></div>` : ''}</dl>
+          return `<article class="box tto" style="--c:${tt[0]}"><div class="dau"><h4>${esc(ten)}</h4><div><span class="phu">${n.tong} Ns${n.vang ? `, ${n.vang} vắng` : ''}</span><span class="pil">${ic(tt[2])}${tt[1]}</span></div></div>
+        <div class="giua"><div class="vong" style="--p:${p}%"><b>${p}%</b></div><div class="viec"><p><b>${k.xong}</b> / ${k.giao} HT</p><p title="Nhân sự đã được giao việc, không kể người vắng"><b>${n.giao}</b> / ${n.tong - n.vang} Ns</p></div></div>
+        <dl class="so3"><div><dt title="Giờ của việc được giao đã hoàn thành">HT</dt><dd>${so1(k.ht)}</dd></div><div><dt title="Thêm việc đang làm và việc tự ghi">Tổng</dt><dd>${so1(k.tong)}</dd></div>${cp ? `<div><dt title="Chi phí, đơn vị: đồng">CP</dt><dd>${dong(tienCong(k.tong, cp))}</dd></div>` : ''}</dl>
         <div class="gloai"><div class="thanh">${loai
           .filter(x => x[1])
           .map(([i, v]) => `<i style="flex:${v};--c:${mauLoai(i)}"></i>`)
-          .join('')}</div><dl>${loai.map(([i, v]) => `<div><dt><s style="--c:${mauLoai(i)}"></s>${tenLoai(i)}</dt><dd>${so1(v)}h</dd></div>`).join('')}</dl></div>${khoiGio(gioTo(ten))}</article>`;
+          .join('')}</div><dl>${loai.map(([i, v]) => `<div><dt title="${tenLoai(i)}"><s style="--c:${mauLoai(i)}"></s>${['HC', 'TC', 'LC'][i] || tenLoai(i)}</dt><dd>${so1(v)}h</dd></div>`).join('')}</dl></div>${khoiGio(gioTo(ten))}</article>`;
         })
         .join('')}</div>`;
     // Biểu đồ: theo ngày, dài hơn 62 ngày thì gộp theo tháng
@@ -3037,18 +3038,18 @@ async function dash(giu) {
     const cacLsx = r.gia ? gopLSX(ds, an ? r.lsx.map(o => ({ ...o, phut: o.phutNV })) : r.lsx, r.gia) : [],
       pham = `${q.tu === q.den ? vn(q.tu) : `${vn(q.tu)} đến ${vn(q.den)}`}, ${[D.to && esc(tenTBC(D.to)), D.nhom && esc(tenTo(D.nhom))].filter(Boolean).join(', ') || (coTBC ? 'tất cả tổ' : 'tất cả nhóm')}${an ? ', ' + KHONG_QL : ''}`,
       khoiTien = r.gia
-        ? `${khoiDM(gioTat.tong, gioTat.giao, k.ht, r.gia, pham)}${theLSX(cacLsx)}<div class="box blsx"><div class="hd"><h4>Chi phí nhân công theo LSX (đồng)</h4><span class="anh"><span class="phu">${an ? 'Giờ thực tế ' + KHONG_QL : 'Vượt nhiều nhất xếp trước'}</span><button id="anlsx" aria-controls="blsx"></button></span></div><div id="blsx"><div id="blsxc"></div><div id="blsxb"></div></div></div>`
+        ? `${khoiDM(gioTat.tong, gioTat.giao, k.ht, r.gia, pham)}${theLSX(cacLsx)}<div class="box blsx"><div class="hd"><h4>Chi phí nhân công theo LSX (vnđ)</h4><span class="anh"><span class="phu">${an ? KHONG_QL[0].toUpperCase() + KHONG_QL.slice(1) : 'Vượt nhiều nhất xếp trước'}</span><button id="anlsx" aria-controls="blsx"></button></span></div><div id="blsx"><div id="blsxc"></div><div id="blsxb"></div></div></div>`
         : ''; // chưa có đơn giá giờ cũng là chưa có chi phí ngày công: ô trên đã nhắc nhập CAI_DAT
     $('#than').innerHTML = `${o6(k)}<div class="hns">${oSo(
       [
         ['nguoi', '#03529d', ns.tong, 'Tổng nhân sự'],
-        ['ok', '#00796b', ns.giao, 'Nhân sự đã được giao việc'],
-        ['gio', '#b86e00', ns.con, 'Nhân sự chưa được giao việc'],
+        ['ok', '#00796b', ns.giao, 'Nhân sự đã giao việc'],
+        ['gio', '#b86e00', ns.con, 'Nhân sự còn lại'],
         ...(r.vang ? [['vang', '#56657d', ns.vang, 'Nhân sự vắng']] : [])
       ],
       r.vang ? 'kp3 kp3v' : 'kp3'
-    )}${cp ? '' : nutQL(r.nv)}</div><div class="box bkpi"><div class="hd"><h4>KPI</h4><span class="anh">${nutXem('KPI')}<button id="ankpi" aria-controls="kpi"></button></span></div><div id="kpi"><div id="kpic"></div><div id="kpib"></div><p class="phu" style="margin:8px 0 0">Hiệu suất giao việc: giờ đã giao chia giờ dùng được. Hiệu suất thực hiện: giờ làm thật, gồm việc đang làm và tự ghi, chia giờ dùng được.${coTBC ? ' Việc tính cho tổ của người làm lúc giao.' : ''}${cp ? ' Chi phí chỉ Admin, Manager thấy.' : ''}</p></div></div>${oChiPhi}${khoiTien}<div class="box gtat">${khoiGio(gioTat)}<p class="phu">${cauHS()} Tính cho người đang hoạt động${an ? ', ' + KHONG_QL : ''}, không tính người vắng, không tính Chủ nhật nếu không có việc. Còn lại là giờ chưa được chia việc.</p></div>${coTBC ? `<div class="hdthe"><h4>Chi tiết</h4>${nutXem('chi tiết')}</div>` : ''}<div id="cacto">${cacThe()}</div>
-    <div class="t21"><div class="box"><div class="hd"><h4>Thời gian tổng theo ${thang ? 'tháng' : 'ngày'} (giờ)</h4>${chuGiai(loaiCo.map(i => [tenLoai(i), mauLoai(i)]))}</div>
+    )}${cp ? '' : nutQL(r.nv)}</div><div class="box bkpi"><div class="hd"><h4>KPI</h4><span class="anh">${nutXem('KPI')}<button id="ankpi" aria-controls="kpi"></button></span></div><div id="kpi"><div id="kpic"></div><div id="kpib"></div></div></div>${oChiPhi}${khoiTien}<div class="box gtat">${khoiGio(gioTat)}</div>${coTBC ? `<div class="hdthe"><h4>Chi tiết</h4>${nutXem('chi tiết')}</div>` : ''}<div id="cacto">${cacThe()}</div>
+    <div class="t21"><div class="box"><div class="hd"><h4>Tổng giờ/${thang ? 'tháng' : 'ngày'}</h4>${chuGiai(loaiCo.map(i => [tenLoai(i), mauLoai(i)]))}</div>
       ${
         k.tong
           ? `<div class="cot" role="img" aria-label="Giờ theo ${thang ? 'tháng' : 'ngày'}, cao nhất ${so1(dinh)} giờ. Số liệu chi tiết ở bảng thống kê.">${cot
@@ -3080,21 +3081,22 @@ async function dash(giu) {
       })
       .join(
         ''
-      )}${tg.length ? `<p class="phu" style="margin:12px 0 0">Tự ghi ngoài việc được giao: <b>${tg.length} việc, ${so1(tongPhut(tg))} giờ</b></p>` : ''}${k.thieu ? `<p class="phu" style="margin:12px 0 0">Trong số hoàn thành, kết thúc khi chưa đủ 100%: <b>${k.thieu} việc</b></p>` : ''}${k.huy ? `<p class="phu" style="margin:12px 0 0">Đã hủy, không tính vào việc giao: <b>${k.huy} việc</b></p>` : ''}</div></div>
-    <div class="box"><div class="hd"><h4>Thống kê</h4>${nutXem('thống kê')}</div><div id="tkc"></div><div id="tk" class="dgw"></div><p class="phu" style="margin:8px 0 0">Giờ HT: giờ của việc được giao đã hoàn thành. TG tổng: thêm việc đang làm${tg.length ? ' và việc tự ghi ngoài việc được giao' : ''}.${cp ? ' Chi phí: TG tổng chia 8 giờ, nhân chi phí một ngày công.' : ''}</p></div>`;
+      )}${tg.length ? `<p class="phu" style="margin:12px 0 0">Tự ghi ngoài việc được giao: <b>${tg.length} việc, ${so1(tongPhut(tg))} giờ</b></p>` : ''}${k.thieu ? `<p class="phu" style="margin:12px 0 0">Trong số HT kết thúc khi chưa đủ 100%: <b>${k.thieu} việc</b></p>` : ''}${k.huy ? `<p class="phu" style="margin:12px 0 0">Đã hủy, không tính vào việc giao: <b>${k.huy} việc</b></p>` : ''}</div></div>
+    <div class="box"><div class="hd"><h4>Thống kê</h4>${nutXem('thống kê')}</div><div id="tkc"></div><div id="tk" class="dgw"></div></div>`;
     const COT_LSX = [
         { k: 'ma', ten: 'LSX', v: o => o.ma },
         { k: 'loc', ten: 'Giờ trong bộ lọc', so: 1, v: o => so1(o.loc), s: o => o.loc },
         { k: 'phut', ten: 'Giờ cả LSX', so: 1, v: o => so1(o.phut), s: o => o.phut },
         { k: 'dm', ten: 'Định mức', so: 1, v: o => (o.dm ? dong(o.dm) : 'Chưa có định mức'), s: o => o.dm },
         { k: 'tt', ten: 'Thực tế', so: 1, v: o => dong(o.tt), s: o => o.tt },
-        { k: 'dung', ten: 'Đã dùng', so: 1, v: o => (o.dm ? phanTram(o.tt, o.dm) + '%' : '–'), s: o => (o.dm ? o.tt / o.dm : -1) },
+        { k: 'dung', ten: 'Đã giao việc', so: 1, v: o => (o.dm ? phanTram(o.tt, o.dm) + '%' : '–'), s: o => (o.dm ? o.tt / o.dm : -1) },
         { k: 'lech', ten: 'Chênh lệch', so: 1, v: o => (o.dm ? (o.lech > 0 ? 'Vượt' : o.lech < 0 ? 'Dưới' : 'Bằng') : '–') }
       ],
       veLSX = () => {
         const nut = $('#anlsx');
         if (!nut) return;
-        nut.textContent = D.anLsx ? 'Hiện bảng' : 'Ẩn bảng';
+        nut.textContent = D.anLsx ? 'Hiện' : 'Ẩn';
+        nut.setAttribute('aria-label', nut.textContent + ' bảng chi phí nhân công theo LSX');
         nut.setAttribute('aria-expanded', !D.anLsx);
         $('#blsx').hidden = D.anLsx;
         nut.onclick = () => {
@@ -3215,7 +3217,7 @@ async function dash(giu) {
               nhan: `${ten}, ${i < 0 ? 'tổng cộng' : i === 3 ? 'tự ghi' : tenLoai(i)}`,
               v: r => String(chiSo(r[2], i)[j])
             }))
-            .concat(i < 0 && cp ? { k: 'cp', ten: 'Chi phí (đồng)', so: 1, v: r => r[2].length && dong(tien(r)), s: tien } : [])
+            .concat(i < 0 && cp ? { k: 'cp', ten: 'CP (vnđ)', so: 1, v: r => r[2].length && dong(tien(r)), s: tien } : [])
         ),
         cot = [{ k: 'ten', ten: { to: 'Tổ', nhom: 'Nhóm' }[kieu], v: ([ten, m]) => `${ten}${m ? ' ' + m : ''}` }, ...cotSo.flat()],
         hien = locCot(bl, cot, dongs);
@@ -3431,6 +3433,13 @@ const khoaGiao = (tu, den = tu) => 'giao' + tu + (den === tu ? '' : '_' + den),
     ['bay', '7 ngày'],
     ['thang', 'Tháng này']
   ];
+/** Công tắc tự động bắt đầu theo giờ giao, dùng chung cả app: Admin, Manager bật tắt, người khác chỉ thấy đang On hay Off. Code.gs bản cũ không gửi tuBD thì không hiện. */
+const congTac = r =>
+  typeof r.tuBD !== 'boolean'
+    ? ''
+    : U.toanQuyen
+      ? `<label class="bql tubd" title="On: việc tự bắt đầu theo giờ giao, kết thúc vẫn bấm tay. Off: bấm bắt đầu bằng tay"><input type="checkbox" role="switch" class="sw" id="tubd" ${r.tuBD ? 'checked' : ''}><span>Tự động bắt đầu theo giờ giao: <b>${r.tuBD ? 'On' : 'Off'}</b></span></label>`
+      : `<span class="phu">Tự động bắt đầu theo giờ giao: <b>${r.tuBD ? 'On' : 'Off'}</b></span>`;
 async function giao(giu) {
   if (G.the === 'lsx') return canDoi(giu === true);
   if (G.the === 'vang') return manVang(giu === true);
@@ -3474,8 +3483,27 @@ async function giao(giu) {
   <div id="xem"></div><div id="gh"></div><div id="gk"></div><div id="gl"></div><div id="gs"></div><div class="box"><div class="hd"><div class="tkn"><h4>Việc giao và kết quả ${chuKhoang(tu, den)}</h4><div class="seg" role="group" aria-label="Chọn nhanh khoảng ngày">${NHANH_G.map(([k, t]) => {
     const [a, b] = range(k);
     return `<button type="button" data-kn="${k}" aria-pressed="${a === tu && b === den}">${t}</button>`;
-  }).join('')}</div></div><span class="bar"><span id="ax"></span><button id="bdn" class="p" hidden></button><button id="ktn" class="p" hidden></button><button id="duyetn" hidden></button><button id="khongn" hidden></button><button id="xoan" hidden></button></span></div><div id="gc"></div><div id="gb"></div><div id="gn"></div></div></div>`;
+  }).join('')}</div></div><span class="bar">${congTac(r)}<span id="ax"></span><button id="bdn" class="p" hidden></button><button id="ktn" class="p" hidden></button><button id="duyetn" hidden></button><button id="khongn" hidden></button><button id="xoan" hidden></button></span></div><div id="gc"></div><div id="gb"></div></div></div>`;
   bamTabGiao();
+  if ($('#tubd'))
+    $('#tubd').onchange = async e => {
+      const o = e.target,
+        bat = o.checked;
+      o.checked = !bat; // chỉ đổi khi máy chủ đã lưu
+      if (bat && !(await hoi('Bật tự động bắt đầu? Việc hôm nay đã tới giờ giao mà chưa bấm sẽ được ghi bắt đầu ngay theo giờ giao. Tắt lại không xóa giờ đã ghi.', [], 'Bật'))) return;
+      o.disabled = true;
+      try {
+        const k = await api('tudong', { bat });
+        quenGiao();
+        quenBaoCao();
+        bao(`Tự động bắt đầu theo giờ giao: ${k.bat ? 'On' : 'Off'}.`);
+        if (view === 'giao') await giao(true);
+      } catch (x) {
+        bao(x.message, 1);
+      } finally {
+        o.disabled = false;
+      }
+    };
   const nghi = traVang(r.vang);
   $('#gs').onclick = e => {
     if (e.target.closest('[data-xemvang]')) return moVang(tu, den);
@@ -3555,7 +3583,6 @@ async function giao(giu) {
         )
         .join('')}</tbody></table></div>${nutTrang(ds.length, G.trang, 'việc giao')}`
       : `<p class="trong">${xong.length ? 'Các việc ở đây đều đã kết thúc.' : r.list.length ? 'Không có việc khớp bộ lọc.' : (nhieu ? 'Khoảng ngày này' : 'Ngày này') + ' chưa giao việc nào. Bấm Giao việc để bắt đầu.'}</p>`;
-    $('#gn').innerHTML = chuTrungGio(ds);
     bamTrang($('#gb'), ve);
     nutXoa();
     const h = $('#chonh');
@@ -3923,8 +3950,8 @@ function hopGiao(r, ngay, xong, san = {}) {
   <div class="hai"><fieldset><legend>Người làm</legend><input type="search" data-loc="nv" aria-label="Tìm người" placeholder="Tìm tên, MSNV, nhóm" style="width:100%"><div class="ds" data-ds="nv">${coMat.map(x => dong('nv', x.msnv, x.ten, `${x.msnv}${x.to ? ', ' + tenTo(x.to) : ''}`, conNV(x))).join('') || `<p class="trong">${vang.length ? 'Mọi người đều vắng ngày này.' : 'Chưa có người trong nhóm.'}</p>`}</div>${nutChon('nv', 'người')}${vang.length ? `<p class="phu dsvang">${ic('vang')}<span>Vắng ngày này, không giao được (${vang.length}): ${vang.map(x => esc(x.ten)).join(', ')}</span></p>` : ''}</fieldset>
   <fieldset><legend>Việc</legend><div class="bar"><div class="seg" role="group" aria-label="Loại việc"><button type="button" data-kieu="lsx" aria-pressed="true">LSX ngày (${lsx.length})</button><button type="button" data-kieu="thang" aria-pressed="false">LSX tháng (${thang.length})</button><button type="button" data-kieu="viec" aria-pressed="false">Công việc (${r.viec.length})</button></div><input type="search" data-loc="muc" aria-label="Tìm việc" placeholder="Tìm mã, tên việc" style="flex:1 1 100%;min-width:0"></div><p class="dienv" id="dienv" role="status"></p>
   <div class="ds" data-ds="lsx">${lsx.map(x => dong('lsx', x.lsx, x.lsx, [soLan(x.lsx) && `Đã giao ${soLan(x.lsx)} lần`, x.moTa, x.to && tenTo(x.to), x.loai.map(i => LOAI[i]).join(', ')].filter(Boolean).join(' · '), dmCua(x))).join('') || '<p class="trong">${coLSX()} Có thể giao theo công việc.</p>'}</div><div class="ds" data-ds="thang" hidden>${thang.map(x => dong('thang', x.lsx, x.lsx, [soLan(x.lsx) && `Đã giao ${soLan(x.lsx)} lần`, x.moTa, x.to && tenTo(x.to)].filter(Boolean).join(' · '), dmCua(x))).join('') || '<p class="trong">Tháng này chưa có LSX.</p>'}</div><div class="ds" data-ds="viec" hidden>${r.viec.map(x => dong('viec', x.ten, x.ten, x.tieuChi, '<em class="cong" style="--c:#03529d" hidden></em>')).join('')}</div>${nutChon('muc', 'việc')}</fieldset></div>
-  <fieldset class="khungtc" id="ktc" hidden><legend>Tiêu chí hoàn thành và thời gian</legend><div class="bar"><span class="phu" style="flex:1 1 260px"><b class="batbuoc">Bắt buộc</b> chọn nội dung công việc. Số phút thực hiện là phút của mỗi người; để trống thì việc lấy giờ dự kiến ở trên. Dòng trên làm trước.</span><button type="button" id="chep">Chép ô đầu vào các ô trống</button></div><div class="dstc" id="dstc"></div></fieldset>
-  <div class="cbv" id="cbv" role="status" hidden></div><p class="loi chan" role="alert"></p><div class="bar"><span id="gtong" class="phu" role="status" style="flex:1 1 260px"></span><button type="button" id="xoaphut" hidden>Xóa số phút</button><button type="button" data-huy>Đóng</button><button class="p" type="button" id="gluu" disabled>Giao việc</button></div>`
+  <fieldset class="khungtc" id="ktc" hidden><legend>Tiêu chí hoàn thành và thời gian</legend><div class="bar"><span class="phu" style="flex:1 1 260px"><b class="batbuoc">Bắt buộc</b> chọn nội dung công việc. Số phút thực hiện là phút của mỗi người, giờ tự nối tiếp việc đã giao trong ngày; để trống thì việc lấy giờ dự kiến ở trên. Dòng trên làm trước.</span><button type="button" id="chep">Chép ô đầu vào các ô trống</button></div><div class="dstc" id="dstc"></div></fieldset>
+  <div class="tnguoi" id="tnguoi" hidden></div><div class="cbv" id="cbv" role="status" hidden></div><p class="loi chan" role="alert"></p><div class="bar"><span id="gtong" class="phu" role="status" style="flex:1 1 260px"></span><button type="button" id="xoaphut" hidden>Xóa số phút</button><button type="button" data-huy>Đóng</button><button class="p" type="button" id="gluu" disabled>Giao việc</button></div>`
   );
   d.classList.add('hgiao');
   const q = s => d.querySelector(s),
@@ -4050,7 +4077,9 @@ function hopGiao(r, ngay, xong, san = {}) {
     soPhutGo = v => (/^\d{1,4}$/.test(gonPhut(v)) ? +v : 0); // 0: trống hoặc sai
   /**
    * Giờ của từng việc theo thứ tự ưu tiên. Việc có số phút nối tiếp nhau từ giờ bắt đầu, bỏ qua giờ nghỉ của khung đang chọn; việc để trống lấy giờ dự kiến chung.
-   * dong[i]: {trong} | {sai} | {a, b (phút), dm, con (định mức còn), it: người còn ít phút nhất, qua, nghi}; cb: các cảnh báo; doi: giờ bắt đầu gợi ý khi trùng việc đã giao.
+   * Tính riêng từng người: tránh các việc đã giao trong ngày, nên việc mới nối tiếp ngay sau việc đã giao, hoặc vào khoảng trống đủ dài trước đó.
+   * dong[i]: {trong} | {sai} | {gio: [[a, b] của từng người, phút], a, b: giờ của người đầu, khac: mỗi người một giờ, doi: đã dời sau việc đã giao, dm, con (định mức còn), it: người còn ít phút nhất, qua, nghi}.
+   * nguoi: [{ma, ten, ban: đoạn đã giao, con, t: giờ xong}]; cb: các cảnh báo.
    */
   const tinhGio = () => {
     const ds = cacMuc(),
@@ -4068,51 +4097,64 @@ function hopGiao(r, ngay, xong, san = {}) {
           const viec = (viecCua.get(x.msnv) || []).map(v => ({ l: v.loai > 2 ? 0 : v.loai, a: v.tg ? v.bd : v.dbd, b: v.tg ? v.kt : v.dkt })).filter(v => v.a && v.b),
             doan = viec.map(v => ({ l: v.l, ds: doanDK(v.l, v.a, v.b) }));
           return {
+            ma: String(x.msnv),
             ten: x.ten,
             ban: gopDoan(doan.flatMap(v => v.ds)),
             con: Math.floor(doPhut(doanDK(loai, khung.bd, khung.kt)) * U.hieuSuat + 1e-6) - doPhut(gopDoan(doan.filter(v => v.l === loai).flatMap(v => v.ds)))
           };
         }),
       it = nguoi.reduce((a, x) => (!a || x.con < a.con ? x : a), null),
-      cb = [],
-      trung = new Map();
-    let t = gioDung(gb) ? phutNgay(gb) : NaN,
-      tong = 0,
-      cuoi = 0,
-      doi = 0;
-    if (loai === 2 && t < 720) t += 1440;
+      cb = [];
+    let dau = gioDung(gb) ? phutNgay(gb) : NaN,
+      tong = 0;
+    if (loai === 2 && dau < 720) dau += 1440;
+    const lich = nguoi.length ? nguoi : [{ ban: [] }]; // chưa chọn người thì vẫn xem trước được giờ
+    lich.forEach(x => (x.t = dau));
+    /** Chỗ trống sớm nhất từ giờ t của người x, đủ n phút và không trùng việc đã giao. */
+    const xep = (x, n) => {
+      let [a, b] = congPhut(x.t, n, nghi);
+      for (const [p, s] of x.ban) if (a < s && b > p) [a, b] = congPhut(s, n, nghi); // ban xếp theo giờ, không chồng nhau
+      x.t = b;
+      return [a, b];
+    };
     const dong = ds.map(m => {
       const go = gonPhut(phut.get(khoaTC(m))),
         n = soPhutGo(go);
       if (!go) return { trong: true };
       if (!n) return { sai: true };
-      const [a, b] = congPhut(t, n, nghi),
+      const cu = lich.map(x => congPhut(x.t, n, nghi)[0]),
+        gio = lich.map(x => xep(x, n)),
+        [a, b] = gio[0],
         o = m[0] ? DM.get(ngay.slice(0, 7) + '|' + tron(m[0])) : null,
         dm = o?.v ? o.v[0] : null;
-      t = cuoi = b;
       tong += n;
       const con = dm === null ? null : Math.round(dm - o.v[1] - n * nguoi.length);
       if (nguoi.length && con < 0)
         cb.push(
           `<b>${esc(m[0])}</b> vượt định mức ${soN(-con)} phút: định mức ${soN(dm)}, đã giao ${soN(o.v[1])}, lần này ${soN(n * nguoi.length)}${nguoi.length > 1 ? ` (${nguoi.length} người × ${n})` : ''}.`
         );
-      nguoi.forEach(x =>
-        x.ban.forEach(([p, s]) => {
-          if (a < s && b > p) {
-            trung.set(x, [...(trung.get(x) || []), `${gioP(p)}–${gioP(s)}`]);
-            doi = Math.max(doi, s);
-          }
-        })
-      );
-      return { a, b, dm, da: o?.v ? o.v[1] : 0, cho: !!m[0] && !o && !dmTat, viec: !m[0], con, it: it && { ten: it.ten, con: it.con - tong }, qua: b > het, nghi: b - a > n };
+      return { gio, a, b, khac: a >= 0 && gio.some(g => g[0] !== a || g[1] !== b), doi: a >= 0 && gio.some((g, i) => g[0] !== cu[i]), dm, da: o?.v ? o.v[1] : 0, cho: !!m[0] && !o && !dmTat, viec: !m[0], con, it: it && { ten: it.ten, con: it.con - tong }, qua: gio.some(g => g[1] > het), nghi: b - a > n };
     });
     const vuot = tong ? nguoi.filter(x => x.con < tong).sort((a, b) => a.con - b.con) : [],
       ke = (l, f) => l.slice(0, 5).map(f).join('; ') + (l.length > 5 ? `; và ${l.length - 5} người khác` : '');
     if (vuot.length)
       cb.push(`Vượt giờ còn lại của nhân sự, đang giao mỗi người ${soN(tong)} phút ${khung.ten}: ${ke(vuot, x => `<b>${esc(x.ten)}</b> còn ${soN(Math.max(0, x.con))}, vượt ${soN(tong - Math.max(0, x.con))}`)}.`);
-    if (cuoi > het) cb.push(`Kết thúc lúc <b>${gioP(cuoi)}</b>, quá khung ${khung.ten} (${khung.kt}). Giảm số phút, hoặc giao phần còn lại sang khung giờ khác.`);
-    if (trung.size) cb.push(`Trùng giờ việc đã giao: ${ke([...trung], ([x, l]) => `<b>${esc(x.ten)}</b> ${[...new Set(l)].join(', ')}`)}.`);
-    return { dong, cb, tong, cuoi, nguoi: nguoi.length, doi: doi < het ? doi : 0, qua24: cuoi > (loai === 2 ? 2160 : 1440), gb, gk };
+    const xong = lich.map(x => x.t),
+      cuoi = tong ? Math.max(...xong) : 0,
+      som = tong ? Math.min(...xong) : 0,
+      qua = tong ? nguoi.filter(x => x.t > het).sort((a, b) => b.t - a.t) : [];
+    if (cuoi > het)
+      cb.push(
+        `${som === cuoi ? `Kết thúc lúc <b>${gioP(cuoi)}</b>, quá` : 'Quá'} khung ${khung.ten} (${khung.kt})${som === cuoi ? '' : `: ${ke(qua, x => `<b>${esc(x.ten)}</b> xong lúc ${gioP(x.t)}`)}`}. Giảm số phút, hoặc giao phần còn lại sang khung giờ khác.`
+      );
+    // Giờ nay tự dời nên máy chủ không còn thấy trùng: nhắc khi giao lại đúng việc, đúng nội dung đã giao cho người đó
+    const lap = nguoi.flatMap(x =>
+      ds
+        .filter((m, i) => dong[i].gio && (viecCua.get(x.ma) || []).some(v => !v.tg && v.lsx === m[0] && (m[0] || v.viec === m[1]) && v.tc === chuND(ndCua(khoaTC(m)))))
+        .map(m => `<b>${esc(x.ten)}</b> ${esc(m[0] || m[1])}`)
+    );
+    if (lap.length) cb.push(`Việc giống hệt đã được giao trong ngày: ${ke(lap, x => x)}.`);
+    return { dong, cb, tong, cuoi, som, nguoi, qua24: cuoi > (loai === 2 ? 2160 : 1440), gb, gk };
   };
   /** Điền các cột tự tính, khung cảnh báo và dòng tổng. Không vẽ lại ô đang gõ. */
   const cap = () => {
@@ -4134,23 +4176,31 @@ function hopGiao(r, ngay, xong, san = {}) {
             ? o(2, 'mo', '–') + o(3, 'mo', '–') + o(4, 'mo', x.trong ? `${esc(k.gb)}–${esc(k.gk)}` : '–', x.trong ? 'Theo giờ dự kiến' : '')
             : (x.dm === null
                 ? o(2, 'mo', '–', x.viec ? 'Không áp dụng' : x.cho ? 'Đang tải' : 'Chưa có định mức')
-                : o(2, k.nguoi && x.con < 0 ? 'vuot' : '', soN(x.dm) + ' phút', !k.nguoi ? `Đã giao ${soN(x.da)}` : x.con < 0 ? `Vượt ${soN(-x.con)} phút` : `Giao xong còn ${soN(x.con)}`)) +
+                : o(2, k.nguoi.length && x.con < 0 ? 'vuot' : '', soN(x.dm) + ' phút', !k.nguoi.length ? `Đã giao ${soN(x.da)}` : x.con < 0 ? `Vượt ${soN(-x.con)} phút` : `Giao xong còn ${soN(x.con)}`)) +
                 (x.it
-                  ? o(3, x.it.con < 0 ? 'vuot' : '', x.it.con < 0 ? `Vượt ${soN(-x.it.con)} phút` : soN(x.it.con) + ' phút', (k.nguoi > 1 ? 'Ít nhất: ' : '') + esc(x.it.ten))
+                  ? o(3, x.it.con < 0 ? 'vuot' : '', x.it.con < 0 ? `Vượt ${soN(-x.it.con)} phút` : soN(x.it.con) + ' phút', (k.nguoi.length > 1 ? 'Ít nhất: ' : '') + esc(x.it.ten))
                   : o(3, 'mo', '–', 'Chưa chọn người')) +
-                o(4, 'tgian' + (x.qua ? ' vuot' : ''), `${gioP(x.a)}–${gioP(x.b)}`, x.qua ? 'Quá khung giờ' : x.nghi ? 'Đã trừ giờ nghỉ' : '')
+                o(4, 'tgian' + (x.qua ? ' vuot' : ''), x.khac ? 'Từng người' : `${gioP(x.a)}–${gioP(x.b)}`, x.qua ? 'Quá khung giờ' : x.khac ? 'Xem bên dưới' : x.doi ? 'Nối tiếp việc đã giao' : x.nghi ? 'Đã trừ giờ nghỉ' : '')
         );
       });
+    const tn = q('#tnguoi'),
+      khac = k.dong.some(x => x.khac);
+    tn.hidden = !khac;
+    tn.innerHTML = khac
+      ? `<b>Giờ của từng người, nối tiếp việc đã giao</b><ul>${k.nguoi
+          .map((x, i) => `<li><b>${esc(x.ten)}</b> ${k.dong.map((y, j) => (y.gio ? `<span><i>${j + 1}</i>${gioP(y.gio[i][0])}–${gioP(y.gio[i][1])}</span>` : '')).join('')}</li>`)
+          .join('')}</ul>`
+      : '';
     const c = q('#cbv');
     c.hidden = !k.cb.length;
     const cb = k.cb.length
-      ? `<div><b>${k.cb.length} cảnh báo trước khi giao</b><ul>${k.cb.map(x => `<li>${x}</li>`).join('')}</ul>${k.doi ? `<button type="button" data-doi="${gioP(k.doi)}">Bắt đầu từ ${gioP(k.doi)}</button>` : ''}</div>`
+      ? `<div><b>${k.cb.length} cảnh báo trước khi giao</b><ul>${k.cb.map(x => `<li>${x}</li>`).join('')}</ul></div>`
       : '';
-    if (c.cu !== cb) c.innerHTML = c.cu = cb; // giữ nguyên nút khi không đổi, để bấm lúc đang gõ dở vẫn nhận
+    if (c.cu !== cb) c.innerHTML = c.cu = cb; // không đổi thì giữ, để trình đọc màn hình không đọc lại
     const a = co('nv').length,
       b = k.dong.length;
     q('#gtong').textContent =
-      a || b ? `${a} người × ${b} việc = ${a * b} dòng giao${k.tong && k.cuoi ? `. Mỗi người ${soN(k.tong)} phút, xong lúc ${gioP(k.cuoi)}` : ''}` : 'Chọn người và việc';
+      a || b ? `${a} người × ${b} việc = ${a * b} dòng giao${k.tong && k.cuoi ? `. Mỗi người ${soN(k.tong)} phút, xong ${k.som === k.cuoi ? 'lúc' : `từ ${gioP(k.som)} đến`} ${gioP(k.cuoi)}` : ''}` : 'Chọn người và việc';
     if (!dangGui) q('#gluu').textContent = k.cb.length ? 'Vẫn giao việc' : 'Giao việc';
     q('#gluu').disabled = dangGui || !a || !b;
     q('#xoaphut').hidden = !cacMuc().some(m => gonPhut(phut.get(khoaTC(m))));
@@ -4158,14 +4208,6 @@ function hopGiao(r, ngay, xong, san = {}) {
     q('[data-bo=muc]').disabled = !b;
   };
   d.capGio = cap;
-  q('#cbv').onclick = e => {
-    const g = e.target.dataset.doi;
-    if (!g) return;
-    tay = true;
-    q('#gb1').value = g;
-    cap();
-    q('#gb1').focus();
-  };
   q('#xoaphut').onclick = () => {
     phut.clear();
     veLaiTC();
@@ -4273,12 +4315,12 @@ function hopGiao(r, ngay, xong, san = {}) {
       return q(`.utd[data-i="${sai}"] [data-phut]`).focus();
     }
     // Có số phút thì mỗi việc một giờ riêng, việc để trống dùng giờ dự kiến chung
-    const gio = k.dong.map(x => (x.trong ? [bd, kt] : gioDung(bd) ? [gioP(x.a), gioP(x.b)] : ['', ''])),
-      l = gio.map(([a, b]) => loiGio(a, b)).find(Boolean) || (k.qua24 ? 'Tổng số phút vượt quá một ngày làm việc, hãy giảm bớt' : '');
+    const gio = k.dong.map(x => (x.trong ? [[bd, kt]] : gioDung(bd) ? x.gio.map(g => g.map(gioP)) : [['', '']])), // gio[việc][người]; việc để trống chỉ có một giờ chung
+      l = gio.flat().map(([a, b]) => loiGio(a, b)).find(Boolean) || (k.qua24 ? 'Tổng số phút vượt quá một ngày làm việc, hãy giảm bớt' : '');
     if (l) return loiHop(d, l + '.');
     if (loiND(d, q('#dstc'), ndCua, 'Chưa giao việc')) return;
     const muc = cacMuc(),
-      dong = co('nv').flatMap(m => muc.map((x, i) => [0, ngay, m, ...x, LOAI[q('#gl').value], ...gio[i], q('#gc').value, chuND(ndCua(khoaTC(x)))]));
+      dong = k.nguoi.flatMap(({ ma }, n) => muc.map((x, i) => [0, ngay, ma, ...x, LOAI[q('#gl').value], ...(gio[i][n] || gio[i][0]), q('#gc').value, chuND(ndCua(khoaTC(x)))]));
     if (dong.length > 2000) return loiHop(d, 'Mỗi lần giao tối đa 2.000 dòng.');
     const b = e.target;
     dangGui = b.disabled = true;
@@ -4287,7 +4329,7 @@ function hopGiao(r, ngay, xong, san = {}) {
     try {
       const k = await api('giao', { dong });
       xong(k);
-      bao(`Đã giao ${k.luu} việc.` + (k.trung ? ` Bỏ qua ${k.trung} việc đã giao trước đó.` : ''));
+      bao(`Đã giao ${k.luu} việc.` + (k.batDau ? ` ${k.batDau} việc đã tới giờ nên tự bắt đầu.` : '') + (k.trung ? ` Bỏ qua ${k.trung} việc đã giao trước đó.` : ''));
       if (k.loi.length) loiHop(d, `${k.loi.length} dòng không giao được: ${k.loi[0][1]}.`);
       else d.close();
     } catch (x) {
@@ -4863,7 +4905,7 @@ async function cuatoi(giu) {
   const khung = $('#cac'),
     tom = () => {
       if (!khung.isConnected) return;
-      $('[data-the=toi]').textContent = `Việc của tôi (còn ${r.list.filter(x => x.tt !== 2).length})`;
+      $('[data-the=toi]').textContent = `Việc cần làm (còn ${r.list.filter(x => x.tt !== 2).length})`;
       if (TOI.the !== 'toi') return;
       const ds = locToi(r.list);
       veSo(ds);
@@ -5858,7 +5900,7 @@ async function phanquyen(sel, co) {
   <label>Tổ <select id="tobc"><option value="">Chưa gán</option>${luaChon([...new Set(us.map(x => x.toBC).filter(Boolean))].sort(xepChu.compare).map(t => [t, t]), u.toBC)}</select></label></div>
   <p class="phu" style="margin:10px 0 4px">Nhóm quyết định quyền xem, giao việc, báo vắng. Tổ chỉ dùng cho báo cáo, Dashboard và KPI, không đổi quyền.</p>
   ${laTruong(u.vaiTro) ? sw('import', 'Import hàng loạt cho nhóm', u.quyen.includes('import')) + (u.to ? '' : '<p role="status">' + u.vaiTro + ' cần có nhóm mới import và thêm nhân sự được.</p>') + sw('nhansu', 'Thêm nhân sự vào nhóm', u.quyen.includes('nhansu')) : ''}</div>
-  <div class="box"><b>Có sẵn theo vai trò</b><p style="margin:8px 0 0">${toan ? 'Tất cả các mục, dữ liệu mọi nhóm.' : `${laTruong(u.vaiTro) ? `Việc của tôi, Thống kê, Dashboard, Giao việc. ${u.to ? 'Xem, giao việc và duyệt hủy trong' : '<b>Cần gán nhóm mới giao việc được.</b> Xem'} nhóm mình.` : 'Việc của tôi, Thống kê. Xem việc của nhóm mình, không sửa được.'}`}</p></div>
+  <div class="box"><b>Có sẵn theo vai trò</b><p style="margin:8px 0 0">${toan ? 'Tất cả các mục, dữ liệu mọi nhóm.' : `${laTruong(u.vaiTro) ? `Việc cần làm, Thống kê, Dashboard, Giao việc. ${u.to ? 'Xem, giao việc và duyệt hủy trong' : '<b>Cần gán nhóm mới giao việc được.</b> Xem'} nhóm mình.` : 'Việc cần làm, Thống kê. Xem việc của nhóm mình, không sửa được.'}`}</p></div>
   ${
     toan
       ? ''

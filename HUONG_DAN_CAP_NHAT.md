@@ -158,6 +158,19 @@ Bản này gồm cả đợt 28 và 29. `Code.gs` giống hệt đợt 29. **Ch�
 
 Cột Định mức theo LSX lấy từ cột L DINH_MUC_PHUT của sheet DINH_MUC. LSX chưa nhập thì hộp ghi "Chưa có định mức", trừ khi dòng có TONG_DINH_MUC.
 
+## Đợt 32: tối ưu tốc độ, xóa code thừa
+Bản này gồm cả đợt 30. Không cần chạy `nangCap` nếu đã chạy ở đợt 28, không đổi cột Sheet, không đổi cách dùng.
+1. **Apps Script trước:** dán lại `Code.gs`, `Css`, `Java`, bấm Ctrl+S, rồi triển khai phiên bản mới như mục B.
+2. **GitHub sau:** Add file → Upload files, kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
+3. Tải lại web bằng Ctrl+F5.
+
+## Đợt 33: chữ theo mẫu, giờ nối tiếp, công tắc tự động bắt đầu
+Bản này gồm cả đợt 30 và 32. Không đổi cột Sheet. Không bắt buộc chạy `nangCap`: lần đầu bật công tắc, app tự thêm hai dòng TU_DONG_BAT_DAU vào sheet CAI_DAT.
+1. **Apps Script trước:** dán lại `Code.gs`, `Css`, `Java`, bấm Ctrl+S, rồi triển khai phiên bản mới như mục B.
+2. **GitHub sau:** Add file → Upload files, kéo thả thư mục `src`, `BAN_DO_MA.md`, `HUONG_DAN_CAP_NHAT.md`, rồi Commit changes một lần.
+3. Tải lại web bằng Ctrl+F5.
+4. Công tắc đang Off. Bật ở menu Giao việc, cạnh tiêu đề bảng, bằng tài khoản Admin hoặc Manager.
+
 ## A. Đưa lên GitHub
 1. Mở file trong repo, bấm biểu tượng bút chì. Hoặc dùng **Add file → Upload files** như trên.
 2. **Ctrl+A** rồi dán nội dung mới, bấm **Commit changes** vào `main`.

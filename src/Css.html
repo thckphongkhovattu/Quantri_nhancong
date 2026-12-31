@@ -703,10 +703,6 @@ dialog.lon.hcdl { width: min(940px,calc(100vw - 32px)) }
 .bql:has(:checked), .loc .bql:has(:checked) { border-color: var(--luc); background: color-mix(in srgb,var(--luc) 8%,#fff); color: var(--luc) }
 .loc .bql input { flex: none; margin: 0; padding: 0; width: 36px; border: 0; background: var(--vien2) }
 .loc .bql input:checked { background: var(--luc) }
-.the .dau h4:has(.hnsu) { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline }
-.hnsu { display: inline-flex; gap: 6px }
-.nsu { padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; white-space: nowrap; color: #00796b; background: #e3f2ef }
-.nsu.con { color: #8a5200; background: #fdf1dc }
 .the .dau .pil { flex: none }
 @media (max-width:700px) {
   .hns { flex-direction: column }
@@ -799,7 +795,7 @@ dialog.lon.hcdl { width: min(940px,calc(100vw - 32px)) }
 }
 
 /* Báo vắng */
-.lan.nghi, .nsu.nghi { color: #46546b; background: #e6eaf0 }
+.lan.nghi { color: #46546b; background: #e6eaf0 }
 .luoiv { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 10px; margin: 12px 0 }
 .luoiv label, dialog.lon .luoiv input { min-width: 0 }
 .khungv { border: 1px solid var(--vien); border-radius: 8px; padding: 10px; margin: 0; min-width: 0 }
@@ -923,7 +919,13 @@ dialog.lon .utc.sai input { border-color: var(--do); background: #fff3f3 }
 .cbv { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; padding: 10px 12px; border: 1px solid #f0c98a; border-radius: 6px; background: #fff8ea; color: #6b4300; line-height: 1.5; overflow-wrap: anywhere }
 .cbv::before { content: '!'; flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--canh); color: #fff; font-weight: 700; font-size: 12px; line-height: 18px; text-align: center }
 .cbv ul { margin: 4px 0 0; padding-left: 18px }
-.cbv button { margin-top: 8px }
+/* Giờ của từng người khi mỗi người một giờ */
+.tnguoi { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--vien2); border-radius: 6px; font-size: 13px }
+.tnguoi ul { margin: 6px 0 0; padding: 0; list-style: none; max-height: 180px; overflow: auto }
+.tnguoi li { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 5px 0; border-top: 1px solid var(--vien2) }
+.tnguoi li > b { flex: 1 1 160px }
+.tnguoi span { white-space: nowrap; font-variant-numeric: tabular-nums }
+.tnguoi i { margin-right: 5px; font-style: normal; font-weight: 700; color: var(--xanh) }
 @media (max-width:900px) {
   .uth { display: none }
   .utd { grid-template-columns: 34px minmax(0,1fr) minmax(0,1fr) }
