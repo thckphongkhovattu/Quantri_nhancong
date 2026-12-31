@@ -178,6 +178,12 @@ Bản này gồm cả đợt 33. Không đổi cột Sheet, không cần chạy 
 3. Tải lại web bằng Ctrl+F5.
 4. Công tắc chung của đợt 33 không còn tác dụng. Việc đã giao trước đó đều đang Off: lọc rồi bật ở bảng Giao việc nếu cần.
 
+## Đợt 35: hộp Giao việc theo mẫu
+Không chạy `nangCap`.
+1. **Apps Script:** dán lại `Css`, `Java`, triển khai như mục B. Chưa dán đợt 34 thì dán thêm `Code.gs`.
+2. **GitHub:** Upload files, kéo thả thư mục `src` và hai file .md, Commit changes.
+3. Tải lại web bằng Ctrl+F5.
+
 ## A. Đưa lên GitHub
 1. Mở file trong repo, bấm biểu tượng bút chì. Hoặc dùng **Add file → Upload files** như trên.
 2. **Ctrl+A** rồi dán nội dung mới, bấm **Commit changes** vào `main`.

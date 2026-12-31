@@ -509,7 +509,7 @@ dialog.lon .ndds input { flex: none; height: auto; margin-top: 3px }
 .ndds small { display: block; color: var(--chu2) }
 dialog.lon .nd>input { width: 100% }
 .nd [hidden] { display: none !important }
-.ndten i, .batbuoc { color: var(--do); font-style: normal }
+.ndten i { color: var(--do); font-style: normal }
 .ndten i { margin-left: 4px; font-weight: 700 }
 .nd.sai details, dialog.lon .nd.sai>input { border-color: var(--do); background: #fff3f3 }
 .ndloi { margin: 0; color: var(--do); font-size: 12px }
@@ -807,8 +807,6 @@ dialog.lon.hcdl { width: min(940px,calc(100vw - 32px)) }
 dialog.lon .hoiv label { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; margin-bottom: 6px; cursor: pointer }
 dialog.lon .hoiv input { flex: none; margin-top: 3px }
 .hoiv small { display: block; font-weight: 400; color: var(--chu2) }
-.dsvang { display: flex; gap: 6px; margin: 8px 0 0; max-height: 60px; overflow: auto }
-.dsvang .ic { flex: none }
 .ap .kp3v { grid-template-columns: repeat(4,1fr) }
 @media (max-width:1023px) {
   .ap .kp3v { grid-template-columns: 1fr 1fr }
@@ -895,16 +893,16 @@ dialog.lon .hoiv input { flex: none; margin-top: 3px }
 
 /* Hộp Giao việc: mỗi việc một dòng theo thứ tự ưu tiên, số phút và giờ tự động */
 dialog.lon.hgiao { width: min(1080px,calc(100vw - 32px)) }
-.dienv { margin: 8px 0 0; padding: 8px 10px; border-radius: 6px; background: var(--nhat); color: var(--xanh); font-size: 12px; line-height: 1.45 }
-.dienv:empty, .cong[hidden], .cbv[hidden] { display: none }
-.utd, .uth { display: grid; grid-template-columns: 34px minmax(0,1fr) 104px 134px 146px 132px; gap: 10px; align-items: start }
-.uth { position: sticky; top: 0; z-index: 2; background: #fff; padding: 8px 0; border-bottom: 1px solid var(--vien2); font-size: 12px; font-weight: 600; color: var(--chu2); align-items: end }
-.utd { padding: 10px 0; border-bottom: 1px solid var(--vien) }
-.utn { display: grid; gap: 3px; justify-items: center }
-.utn b { font-size: 13px; line-height: 20px }
-.utn button { width: 30px; height: 24px; min-height: 0; padding: 0; display: grid; place-items: center }
-.utn .ic { width: 14px; height: 14px }
-.utn [data-len="-1"] .ic { transform: rotate(180deg) }
+.cong[hidden], .cbv[hidden] { display: none }
+.utd, .uth { display: grid; grid-template-columns: 44px minmax(0,1fr) 100px 134px 146px 116px; gap: 10px; align-items: start }
+.uth { position: sticky; top: 0; z-index: 2; background: #fff; padding: 4px 0; border-bottom: 1px solid var(--vien2); font-size: 12px; font-weight: 600; color: var(--chu2); align-items: end }
+.utd { padding: 4px 0; border-bottom: 1px solid var(--vien) }
+.utn { display: flex; align-items: center; gap: 4px; height: 32px }
+.utn b { min-width: 16px; font-size: 13px; line-height: 20px; text-align: center }
+.utn .keo { flex: none; width: 22px; height: 32px; min-height: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--chu2); cursor: grab; touch-action: none }
+.utn .keo:hover { background: #edf2f8; color: var(--xanh) }
+.utd.dangkeo { position: relative; z-index: 3; background: #fff; box-shadow: 0 8px 24px #0f2f5733; border-radius: 8px; user-select: none }
+.dangkeo .keo { cursor: grabbing }
 .utc { padding-top: 23px; min-width: 0; font-variant-numeric: tabular-nums }
 .utc>small { display: none }
 .utc b { display: block; font-size: 14px; line-height: 20px; white-space: nowrap }
@@ -931,15 +929,49 @@ dialog.lon .utc.sai input { border-color: var(--do); background: #fff3f3 }
 .tnguoi li > b { flex: 1 1 160px }
 .tnguoi span { white-space: nowrap; font-variant-numeric: tabular-nums }
 .tnguoi i { margin-right: 5px; font-style: normal; font-weight: 700; color: var(--xanh) }
+/* Bố cục hộp Giao việc: Ghi chú cùng hàng với giờ, thẻ loại việc ở cạnh trên khung Việc, nút chọn ở góc dưới bên phải */
+.hgiao .hai>fieldset { display: flex; flex-direction: column }
+.hgiao .hai>fieldset>:not(.seg,legend) { flex: none }
+.hgiao .hai>fieldset>.nutchon { margin-top: auto; padding-top: 12px }
+.kviec { position: relative }
+.hgiao .kviec>.bar:not(.nutchon) { margin-top: 0 }
+@media (min-width:961px) {
+  dialog.lon.hgiao .luoi4 { grid-template-columns: 1fr 1.1fr .8fr .8fr 1.6fr }
+  dialog.hgiao .hai { margin-top: 26px }
+  .hgiao .kviec>.seg { position: absolute; right: 10px; top: -28px; box-shadow: 0 0 0 4px #fff }
+}
+@media (max-width:960px) {
+  .hgiao .luoi4>.o:last-child { grid-column: 1/-1 }
+  .hgiao .kviec>.seg { display: flex; margin-bottom: 8px }
+}
+/* Mỗi việc một dòng mỏng */
+@media (min-width:901px) {
+  .utd .nd { grid-template-columns: 116px minmax(0,1fr); gap: 4px 10px; align-items: start }
+  .utd .ndten { min-height: 32px; display: flex; align-items: center; font-size: 13px }
+  .utd .nd>:not(.ndten) { grid-column: 2 }
+  .hgiao .utd .nd summary { min-height: 30px; padding: 3px 10px }
+  dialog.lon.hgiao .utd .nd>input { height: 32px }
+  .hgiao .utc { padding-top: 0 }
+  dialog.lon.hgiao .utc input { height: 32px }
+  .hgiao .utc em { line-height: 32px }
+  .hgiao .utc b { font-size: 13px; line-height: 17px }
+  .hgiao .utc>span { font-size: 11px; line-height: 15px }
+  .hgiao .utc:not(.utc1):not(:has(>span))>b { line-height: 32px }
+}
 @media (max-width:900px) {
   .uth { display: none }
-  .utd { grid-template-columns: 34px minmax(0,1fr) minmax(0,1fr) }
-  .utd .nd { grid-column: 2/-1 }
-  .utc { padding: 8px; background: var(--nen); border-radius: 8px }
-  .utc>small { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--chu2) }
-  .utc1, .utc3 { grid-column: 1/3 }
-  .utn button { width: 34px; height: 32px }
-  dialog.lon .utc input { height: 44px; font-size: 16px }
-  .utc em { line-height: 44px }
+  .utd { grid-template-columns: 46px repeat(11,minmax(0,1fr)); gap: 4px 6px; padding: 8px 0 }
+  .utn { grid-column: 1; height: 40px }
+  .utn .keo { width: 26px; height: 40px }
+  .utd .nd { display: contents }
+  .utd .ndten { grid-column: 2/9; min-height: 40px; display: flex; align-items: center }
+  .utd .nd>:not(.ndten) { grid-column: 1/-1 }
+  .hgiao .utc { grid-column: span 4; padding: 0 }
+  .hgiao .utc1 { grid-column: 9/13; grid-row: 1 }
+  .hgiao .utc>small { display: block; font-size: 11px; font-weight: 500; color: var(--chu2) }
+  .hgiao .utc1>small { display: none }
+  .hgiao .utc b { font-size: 13px; line-height: 18px; white-space: normal }
+  .hgiao .utc>span { font-size: 11px }
+  dialog.lon.hgiao .utc1 input { height: 40px; padding-right: 38px; font-size: 16px }
 }
 </style>
